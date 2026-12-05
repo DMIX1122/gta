@@ -13,34 +13,66 @@ st.sidebar.header("⚙️ Настройки")
 trunk_capacity = st.sidebar.number_input("Вместимость багажника (кг)", min_value=1.0, value=50.0, step=1.0)
 st.sidebar.info("Стандартный багажник в GTA 5 RP.")
 
-# --- Инициализация данных ---
-# (Здесь ваш огромный список items, я его пропущу для краткости, он должен остаться таким же)
+# --- Инициализация базовых списков ---
 if 'items' not in st.session_state:
-    # ... ваш список items ...
-    st.session_state['items'] = ["Набор отверток", "Скотч", "Рация", "Веревка", "Пачка сигарет"] # Пример
+    st.session_state['items'] = [
+        "Набор отверток", "Скотч", "Рация", "Веревка", "Пачка сигарет", "Дверной замок", 
+        "Пачка сигар Estancia", "Бонг", "Зажигалка", "Стакан Кофе", "Бумбокс", "Аптечка", 
+        "Пиво Ribwasser", "Гамбургер", "Гитара", "Молоко", "Лейка", "Банка eCola", 
+        "Шоколад Meteorite", "Шоколад EgoChaser", "Кабельная стяжка", "SIM-карта", 
+        "Бинт медицинский", "Нож", "Пустой мешок", "Игральные кости", "Лотерейный билет", 
+        "Заготовка под ключ", "Вейп", "Кальян", "Роза", "Мишка", "Парашют", "Гриль", 
+        "Семена картофеля", "Семена капусты", "Семена тыквы", "Семена кукурузы", 
+        "Семена пшеницы", "Семена банана", "Кошелек", "Dragy", "Огурец", "Баклажан", 
+        "Свекла", "Перец", "Бутылка воды", "Лук", "Морковь", "Яблоко", "Яйцо", "Сыр", 
+        "Сливочное масло", "Помидор", "Рис", "Пшено", "Лапша", "Мед", "Баллончик с краской", 
+        "Чипсы", "Корн-дог", "Лимонад"
+    ]
 
 if 'shops' not in st.session_state:
     st.session_state['shops'] = [f"24/7 №{i}" for i in range(1, 23)] + ["Заправка LTD", "Амунка"]
 
 # Функция загрузки/создания DataFrame
 def load_data():
-    # Добавили колонку "Спрос в день"
+    # Ожидаемые колонки
     expected_columns = ["Вес 1 шт", "Спрос в день"] + st.session_state['shops'] + ["Маркет"]
     
     if os.path.exists(DATA_FILE):
         try:
             df = pd.read_csv(DATA_FILE, index_col=0)
+            # Если в старом файле нет новых колонок, добавляем их
             if "Вес 1 шт" not in df.columns:
                 df["Вес 1 шт"] = 1.0
             if "Спрос в день" not in df.columns:
-                df["Спрос в день"] = 1.0 # По умолчанию ставим 1 шт в день
+                df["Спрос в день"] = 1.0
         except Exception:
             df = pd.DataFrame(0.0, index=st.session_state['items'], columns=expected_columns)
     else:
         df = pd.DataFrame(0.0, index=st.session_state['items'], columns=expected_columns)
-        # Заполняем базовые веса (как было раньше)
-        # ...
-        # Заполняем базовый спрос (для примера)
+        
+        # Базовые веса
+        weights = {
+            "Набор отверток": 0.06, "Скотч": 0.1, "Рация": 0.3, "Веревка": 0.35, 
+            "Пачка сигарет": 0.02, "Дверной замок": 0.7, "Пачка сигар Estancia": 0.025, 
+            "Бонг": 0.7, "Зажигалка": 0.012, "Стакан Кофе": 0.6, "Бумбокс": 5.3, 
+            "Аптечка": 0.2, "Пиво Ribwasser": 0.5, "Гамбургер": 0.1, "Гитара": 5.0, 
+            "Молоко": 0.5, "Лейка": 0.5, "Банка eCola": 0.33, "Шоколад Meteorite": 0.05, 
+            "Шоколад EgoChaser": 0.05, "Кабельная стяжка": 0.001, "SIM-карта": 0.18, 
+            "Бинт медицинский": 0.02, "Нож": 0.18, "Пустой мешок": 0.08, "Игральные кости": 0.01, 
+            "Лотерейный билет": 0.005, "Заготовка под ключ": 0.3, "Вейп": 0.04, "Кальян": 3.4, 
+            "Роза": 0.07, "Мишка": 0.25, "Парашют": 4.0, "Гриль": 4.5, "Семена картофеля": 0.02, 
+            "Семена капусты": 0.02, "Семена тыквы": 0.02, "Семена кукурузы": 0.02, 
+            "Семена пшеницы": 0.02, "Семена банана": 0.02, "Кошелек": 0.3, "Dragy": 0.38, 
+            "Огурец": 0.15, "Баклажан": 0.3, "Свекла": 0.25, "Перец": 0.12, "Бутылка воды": 0.5, 
+            "Лук": 0.1, "Морковь": 0.12, "Яблоко": 0.15, "Яйцо": 0.06, "Сыр": 0.2, 
+            "Сливочное масло": 0.18, "Помидор": 0.15, "Рис": 0.4, "Пшено": 0.4, "Лапша": 0.1, 
+            "Мед": 0.4, "Баллончик с краской": 0.38, "Чипсы": 0.1, "Корн-дог": 0.35, "Лимонад": 0.33
+        }
+        for item, weight in weights.items():
+            if item in df.index:
+                df.loc[item, "Вес 1 шт"] = weight
+
+        # Базовый спрос (для примера)
         base_demand = {
             "Бинт медицинский": 100, "Пиво Ribwasser": 50, "Кабельная стяжка": 10, 
             "Гитара": 2, "Кошелек": 1, "Парашют": 1, "Набор отверток": 5
@@ -48,13 +80,16 @@ def load_data():
         for item, demand in base_demand.items():
             if item in df.index:
                 df.loc[item, "Спрос в день"] = demand
-
-    # Гарантируем, что все колонки существуют
+                
+    # Гарантируем наличие всех ожидаемых колонок
     for col in expected_columns:
         if col not in df.columns:
-            if col == "Вес 1 шт": df[col] = 1.0
-            elif col == "Спрос в день": df[col] = 1.0
-            else: df[col] = 0.0
+            if col == "Вес 1 шт":
+                df[col] = 1.0
+            elif col == "Спрос в день":
+                df[col] = 1.0
+            else:
+                df[col] = 0.0
                 
     return df[expected_columns]
 
@@ -72,10 +107,105 @@ tab_shop, tab_market, tab_analysis = st.tabs([
     "📈 Анализ и Расчет"
 ])
 
-# ... (Вкладки 1 и 2 остаются без изменений, там только ввод цен) ...
+# ============================================================
+# ВКЛАДКА 1: ВВОД МАГАЗИНОВ
+# ============================================================
+with tab_shop:
+    st.header("Ввод цен магазинов")
+    
+    shop_select = st.selectbox("Выберите магазин для загрузки:", st.session_state['shops'], key="text_shop")
+    
+    text_data = st.text_area(
+        "Вставьте сюда текст в формате 'Название, Цена'", 
+        height=300,
+        placeholder="Набор отверток, 450\nСкотч, 230",
+        key="shop_text"
+    )
+    
+    if st.button("🚀 Загрузить данные в магазин", type="primary"):
+        if text_data:
+            count = 0
+            lines = text_data.strip().split('\n')
+            
+            for line in lines:
+                if ',' in line:
+                    parts = line.rsplit(',', 1)
+                    if len(parts) == 2:
+                        item_name = str(parts[0]).strip()
+                        price_str = str(parts[1]).strip().replace('$', '').replace(' ', '')
+                        
+                        try:
+                            price = float(price_str)
+                            matched_item = None
+                            for our_item in st.session_state['items']:
+                                if isinstance(our_item, str) and isinstance(item_name, str):
+                                    if our_item.lower() in item_name.lower() or item_name.lower() in our_item.lower():
+                                        matched_item = our_item
+                                        break
+                            
+                            if matched_item:
+                                st.session_state['df'].loc[matched_item, shop_select] = price
+                                count += 1
+                        except ValueError:
+                            continue
+            
+            if count > 0:
+                save_data()
+                st.success(f"Успешно загружено {count} предметов в {shop_select}!")
+                st.rerun()
+            else:
+                st.warning("Не удалось распознать ни одной строки.")
 
 # ============================================================
-# ВКЛАДКА 3: АНАЛИЗ (ИЗМЕНЕН)
+# ВКЛАДКА 2: ВВОД МАРКЕТА
+# ============================================================
+with tab_market:
+    st.header("Ввод цен на Маркетплейсе")
+    st.write("Цены указываются за 1 штуку.")
+    
+    market_data = st.text_area(
+        "Вставьте сюда текст в формате 'Название, Цена'", 
+        height=300,
+        placeholder="Набор отверток, 600\nСкотч, 400",
+        key="market_text"
+    )
+    
+    if st.button("🚀 Загрузить данные в Маркет", type="primary"):
+        if market_data:
+            count = 0
+            lines = market_data.strip().split('\n')
+            
+            for line in lines:
+                if ',' in line:
+                    parts = line.rsplit(',', 1)
+                    if len(parts) == 2:
+                        item_name = str(parts[0]).strip()
+                        price_str = str(parts[1]).strip().replace('$', '').replace(' ', '')
+                        
+                        try:
+                            price = float(price_str)
+                            matched_item = None
+                            for our_item in st.session_state['items']:
+                                if isinstance(our_item, str) and isinstance(item_name, str):
+                                    if our_item.lower() in item_name.lower() or item_name.lower() in our_item.lower():
+                                        matched_item = our_item
+                                        break
+                            
+                            if matched_item:
+                                st.session_state['df'].loc[matched_item, "Маркет"] = price
+                                count += 1
+                        except ValueError:
+                            continue
+            
+            if count > 0:
+                save_data()
+                st.success(f"Успешно загружено {count} предметов в Маркет!")
+                st.rerun()
+            else:
+                st.warning("Не удалось распознать ни одной строки.")
+
+# ============================================================
+# ВКЛАДКА 3: АНАЛИЗ
 # ============================================================
 with tab_analysis:
     st.header(f"📈 Анализ выгоды (Багажник: {trunk_capacity} кг)")
@@ -91,7 +221,7 @@ with tab_analysis:
     
     result = pd.DataFrame(index=df.index)
     result["Вес 1 шт"] = df["Вес 1 шт"]
-    result["Спрос в день"] = df["Спрос в день"] # <--- НОВОЕ
+    result["Спрос в день"] = df["Спрос в день"]
     result["Где купить"] = best_shop_idx
     result["Цена закупки"] = min_prices
     result["Цена продажи (Маркет)"] = df["Маркет"]
@@ -101,7 +231,6 @@ with tab_analysis:
     result["Влезет в багажник (шт)"] = (trunk_capacity / result["Вес 1 шт"]).apply(lambda x: int(x) if pd.notnull(x) and x != float('inf') else 0)
     
     # Считаем, сколько реально продать за день
-    # Мы берем минимум из того, что влезает в багажник, и того, что готов купить рынок
     result["Можно продать за день"] = result[["Влезет в багажник (шт)", "Спрос в день"]].min(axis=1)
     
     # Прибыль за день (с учетом спроса)
@@ -112,13 +241,11 @@ with tab_analysis:
     if result.empty:
         st.warning("Пока нет данных для анализа. Введите цены в магазины и на маркет.")
     else:
-        # Сортируем по прибыли В ДЕНЬ
         result = result.sort_values("Прибыль в день", ascending=False)
         result = result[result["Прибыль в день"] > 0]
         
         st.subheader("🏆 Самые выгодные позиции (с учетом спроса)")
         
-        # Отображаем колонки
         styled_df = result[["Где купить", "Цена закупки", "Цена продажи (Маркет)", "Вес 1 шт", "Спрос в день", "Можно продать за день", "Прибыль в день"]].style.format(precision=1)
         
         st.dataframe(styled_df, use_container_width=True)
