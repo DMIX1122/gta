@@ -344,26 +344,19 @@ with tab_analysis:
         st.warning("Нет прибыльных позиций.")
 
 # ==========================================
-# ВКЛАДКА 3: КОРЗИНА И РЕЙС (ПЕРЕДЕЛАНО)
+# ВКЛАДКА 3: КОРЗИНА И РЕЙС (ИСПРАВЛЕНА СОРТИРОВКА)
 # ==========================================
 with tab_cart:
     st.header("Сборка рейса")
     
-    # Рассчитываем данные, если их еще нет
-    if 'result' not in locals():
-        # Тут дублируется логика расчета, чтобы вкладка работала независимо
-        # (В реальном проекте лучше вынести в функцию, но для простоты оставим так)
-        pass 
-
-    # Делаем две колонки: слева витрина, справа корзина
     col_shop, col_cart = st.columns([2, 1])
     
-    # --- ЛЕВАЯ КОЛОНКА: ВИТРИНА (ТОП-15) ---
+    # --- ЛЕВАЯ КОЛОНКА: ВИТРИНА ---
     with col_shop:
-        st.subheader("🔥 Рейтинг самых выгодных предметов")
+        st.subheader("🔥 Рейтинг по ВЫРУЧКЕ В ДЕНЬ")
         
         if 'result' in locals() and not result.empty:
-            # 1. Строим график Топ-15
+            # 1. Строим график Топ-15 по прибыли в день
             top_chart = result.sort_values("Прибыль в день", ascending=False).head(15).reset_index()
             top_chart.columns = ["Предмет"] + list(top_chart.columns[1:])
             
@@ -390,11 +383,11 @@ with tab_cart:
             
             st.divider()
             
-            # 2. Список Топ-10 с кнопками (как магазин)
-            st.subheader("🛍️ Витрина (Топ-10)")
+            # 2. Список Топ-10 с кнопками (СОРТИРОВКА ПО ПРИБЫЛИ В ДЕНЬ)
+            st.subheader("🛍️ Витрина (Топ-10 по выручке)")
             
-            # Берем Топ-10
-            top_items = result.sort_values("Прибыль с 1 шт", ascending=False).head(10)
+            # --- ИСПРАВЛЕНИЕ: Сортируем по "Прибыль в день", а не по "Прибыль с 1 шт" ---
+            top_items = result.sort_values("Прибыль в день", ascending=False).head(10)
             
             for index, row in top_items.iterrows():
                 st.markdown(f"""
@@ -402,7 +395,8 @@ with tab_cart:
                     <div class="item-title">{index}</div>
                     <div class="item-info">Магазин: {row['Где купить']}</div>
                     <div class="item-info">Купить: {row['Цена закупки']}$ | Продать: {row['Цена продажи (Маркет)']}$</div>
-                    <div class="item-profit">+{row['Прибыль с 1 шт']:.0f} $ за шт</div>
+                    <div class="item-info">Можно продать: {int(row['Реально продать в день'])} шт/день</div>
+                    <div class="item-profit">+{int(row['Прибыль в день'])} $ в день</div>
                 </div>
                 """, unsafe_allow_html=True)
                 
@@ -478,7 +472,7 @@ with tab_cart:
         st.markdown('</div>', unsafe_allow_html=True)
 
 # ==========================================
-# ВКЛАДКА 4: ГРАФИКИ (ПОЛНЫЙ СПИСОК)
+# ВКЛАДКА 4: ГРАФИКИ
 # ==========================================
 with tab_charts:
     st.header("Графики всех товаров")
@@ -492,16 +486,12 @@ with tab_charts:
                 plot_data[col] = pd.to_numeric(plot_data[col], errors='coerce')
             plot_data = plot_data.dropna(subset=numeric_cols)
             
-            # Берем ВСЕ товары для отображения
             top_data = plot_data.sort_values("Прибыль в день", ascending=False)
             top_data = top_data.reset_index().rename(columns={'index': 'Предмет'})
 
-            # График 1: Бар-чарт (все товары, но может быть длинным)
-            st.subheader("🏆 Все прибыльные позиции")
-            st.write("Если график слишком длинный, используйте ползунок масштаба.")
-            
+            st.subheader("🏆 Все прибыльные позиции (Топ-30)")
             fig_bar = px.bar(
-                top_data.head(30), # Ограничим 30, чтобы не было каши
+                top_data.head(30),
                 x="Прибыль в день",
                 y="Предмет",
                 orientation='h',
