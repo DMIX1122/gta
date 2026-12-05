@@ -175,18 +175,16 @@ with st.sidebar:
     trunk_capacity = st.number_input("Вместимость багажника (кг)", min_value=1.0, value=float(settings.get("trunk_capacity", 50.0)), step=1.0)
     
     # --- ЗАМЕНА СЛАЙДЕРА НА MUI (плавный) ---
-    # st-mui slider принимает value как кортеж, даже если это одно значение
     current_share = int(settings.get("market_share", 20))
     market_share_result = mui_slider(
         "Ваша доля рынка (%)",
-        value=(current_share,), # Передаем как кортеж из одного элемента
+        value=current_share, # <--- ИСПРАВЛЕНО: передаем просто число, а не кортеж
         min_value=1,
         max_value=100,
         step=1,
         key="market_slider_mui"
     )
-    # Извлекаем значение из результата (если он вернул кортеж)
-    market_share = market_share_result[0] if isinstance(market_share_result, (tuple, list)) else market_share_result
+    market_share = market_share_result
     # ----------------------------------------
     
     budget = st.number_input("Ваш бюджет на закупку ($)", min_value=0, value=int(settings.get("budget", 50000)), step=1000)
