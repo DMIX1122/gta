@@ -4,11 +4,8 @@ import os
 import plotly.express as px
 import io
 
-# Импорт плавного слайдера, который выглядит как родной
-from streamlit_super_slider import st_slider
-
 # ==========================================
-# НАСТРОЙКА ДИЗАЙНА (CSS) - ВАШ ОРИГИНАЛЬНЫЙ СТИЛЬ
+# НАСТРОЙКА ДИЗАЙНА (CSS) - ОРИГИНАЛЬНЫЙ СТИЛЬ
 # ==========================================
 st.set_page_config(page_title="Majestic: Торговый Терминал", layout="wide")
 
@@ -148,6 +145,11 @@ st.markdown("""
         padding: 20px;
         box-shadow: 0 0 30px rgba(255, 0, 60, 0.2);
     }
+    
+    /* СТИЛИЗАЦИЯ СТАНДАРТНОГО СЛАЙДЕРА (чтобы вернуть старый вид) */
+    .stSlider > div > div > div > div {
+        background: #FF003C; /* Красный цвет для ползунка */
+    }
 </style>
 """, unsafe_allow_html=True)
 
@@ -174,13 +176,13 @@ with st.sidebar:
     st.markdown("### ⚙️ Параметры")
     trunk_capacity = st.number_input("Вместимость багажника (кг)", min_value=1.0, value=float(settings.get("trunk_capacity", 50.0)), step=1.0)
     
-    # --- ВОЗВРАТ К СТАРОМУ СЛАЙДЕРУ (НО БЕЗ БАГОВ) ---
-    current_share = int(settings.get("market_share", 20))
-    market_share = st_slider(
-        min_value=1,
-        max_value=100,
-        default_value=current_share,
-        key="market_slider_super"
+    # --- ВОЗВРАТ СТАНДАРТНОГО СЛАЙДЕРА ---
+    market_share = st.slider(
+        "Ваша доля рынка (%)", 
+        min_value=1, 
+        max_value=100, 
+        value=int(settings.get("market_share", 20)), 
+        step=1
     )
     # ----------------------------------------
     
