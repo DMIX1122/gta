@@ -5,155 +5,150 @@ import plotly.express as px
 import io
 
 # ==========================================
-# НАСТРОЙКА ДИЗАЙНА (CSS) - MAJESTIC STYLE FINAL
+# НАСТРОЙКА ДИЗАЙНА (CSS) - MAJESTIC STYLE V9
 # ==========================================
 st.set_page_config(page_title="Majestic: Торговый Терминал", layout="wide")
 
 st.markdown("""
 <style>
-    /* Основной фон - глубокий черный */
+    /* Основной фон */
     .stApp {
-        background-color: #0A0A0A;
-        color: #FFFFFF;
+        background: radial-gradient(circle at top right, #1A0505 0%, #050505 100%);
+        color: #E0E0E0;
     }
     
-    /* Заголовки в стиле Majestic */
+    /* Заголовки */
     h1, h2, h3 {
         color: #FFFFFF !important;
-        font-family: 'Arial Black', Impact, sans-serif;
+        font-family: 'Impact', 'Arial Black', sans-serif;
         text-transform: uppercase;
-        letter-spacing: 1px;
-        margin-bottom: 20px;
-    }
-    h1 {
-        font-size: 3rem;
-        text-shadow: 0 0 20px rgba(255, 255, 255, 0.2);
+        letter-spacing: 2px;
+        text-shadow: 0 0 15px rgba(255, 0, 60, 0.6);
     }
     
     /* Вкладки */
     .stTabs [data-baseweb="tab-list"] {
-        gap: 0px;
+        gap: 15px;
         background-color: transparent;
-        border-bottom: 1px solid #333;
+        border-bottom: 2px solid #333;
     }
     .stTabs [data-baseweb="tab"] {
-        height: 60px;
+        height: 50px;
         background-color: transparent;
-        color: #666;
+        color: #888;
         font-weight: 900;
-        font-size: 14px;
+        font-size: 16px;
         text-transform: uppercase;
-        padding: 0 30px;
-        border-bottom: 3px solid transparent;
+        padding: 0 20px;
     }
     .stTabs [aria-selected="true"] {
-        color: #FFFFFF;
-        border-bottom: 3px solid #E50000; /* Красный Majestic */
+        color: #FF003C;
+        border-bottom: 3px solid #FF003C;
+        text-shadow: 0 0 10px #FF003C;
     }
     
-    /* Метрики (карточки) */
+    /* Метрики */
     [data-testid="stMetric"] {
-        background-color: #111111;
-        border-radius: 0px;
+        background: linear-gradient(135deg, #1A0005 0%, #0A0A0A 100%);
+        border-radius: 10px;
         padding: 20px;
-        border-left: 4px solid #E50000;
+        border: 1px solid #333;
+        border-left: 4px solid #FF003C;
+        box-shadow: 0 0 20px rgba(255, 0, 60, 0.2);
     }
     [data-testid="stMetricValue"] {
         color: #FFFFFF;
-        font-size: 36px;
+        font-size: 32px;
         font-weight: 900;
     }
     [data-testid="stMetricLabel"] {
-        color: #666;
-        font-size: 14px;
+        color: #FF003C;
+        font-size: 12px;
         text-transform: uppercase;
         font-weight: bold;
-        letter-spacing: 1px;
     }
     
     /* Кнопки */
     .stButton>button {
-        background-color: #E50000;
+        background: linear-gradient(90deg, #FF003C, #CC0030);
         color: #FFFFFF;
-        border-radius: 0px;
-        font-weight: 900;
+        border-radius: 5px;
+        font-weight: bold;
         text-transform: uppercase;
         border: none;
-        padding: 15px 20px;
-        transition: 0.2s;
+        transition: 0.3s;
+        box-shadow: 0 0 10px rgba(255, 0, 60, 0.5);
         width: 100%;
     }
     .stButton>button:hover {
-        background-color: #FF1A1A;
-        color: #000000;
-        box-shadow: 0 0 20px rgba(229, 0, 0, 0.5);
+        background: linear-gradient(90deg, #CC0030, #990020);
+        box-shadow: 0 0 25px rgba(255, 0, 60, 0.9);
+        transform: scale(1.05);
     }
     
     /* Поля ввода */
     .stTextArea textarea, .stNumberInput input, .stSelectbox select {
-        background-color: #111111 !important;
+        background-color: #0A0A0A !important;
         color: #FFFFFF !important;
         border: 1px solid #333 !important;
-        border-radius: 0px !important;
+        border-radius: 5px !important;
     }
     
     /* Сайдбар */
     [data-testid="stSidebar"] {
         background-color: #0A0A0A;
-        border-right: 1px solid #333;
+        border-right: 1px solid #FF003C;
     }
     
     /* Прогресс-бар */
     .stProgress > div > div > div > div {
-        background-image: none;
-        background-color: #E50000;
+        background-image: linear-gradient(90deg, #FF003C, #FFAA00);
     }
     
-    /* Стили для плана рейсов (карточки) */
-    .trip-container {
-        background-color: #111111;
-        padding: 20px;
-        margin-bottom: 20px;
-        border-left: 4px solid #E50000;
+    /* Карточки товаров */
+    .item-card {
+        background-color: #121824;
+        border: 1px solid #333;
+        border-radius: 10px;
+        padding: 15px;
+        margin-bottom: 15px;
+        transition: 0.2s;
+        box-shadow: 0 4px 6px rgba(0,0,0,0.3);
     }
-    .trip-header {
-        color: #FFFFFF;
-        font-size: 20px;
-        font-weight: 900;
+    .item-card:hover {
+        border-color: #FF003C;
+        box-shadow: 0 0 20px rgba(255, 0, 60, 0.4);
+    }
+    .item-title {
+        font-weight: bold;
+        font-size: 18px;
+        color: #FFF;
         text-transform: uppercase;
-        margin-bottom: 15px;
-        border-bottom: 1px solid #333;
-        padding-bottom: 10px;
+        margin-bottom: 5px;
     }
-    .trip-item {
-        margin-bottom: 15px;
-    }
-    .trip-item-name {
-        font-weight: bold;
-        font-size: 16px;
-        color: #FFFFFF;
-    }
-    .trip-item-shop {
-        font-size: 14px;
-        color: #E50000; /* Красный акцент на магазине */
-        font-weight: bold;
-    }
-    .trip-item-info {
+    .item-info {
         font-size: 13px;
-        color: #888;
+        color: #AAA;
+        margin-bottom: 2px;
     }
-    .trip-total {
-        margin-top: 20px;
-        padding-top: 15px;
-        border-top: 1px solid #333;
+    .item-profit {
+        font-size: 20px;
         color: #00FFAA;
         font-weight: bold;
-        font-size: 16px;
+        margin-top: 10px;
+    }
+    /* Стили для контейнера корзины */
+    .cart-container {
+        background-color: #0A0A0A;
+        border: 2px solid #FF003C;
+        border-radius: 15px;
+        padding: 20px;
+        box-shadow: 0 0 30px rgba(255, 0, 60, 0.2);
     }
 </style>
 """, unsafe_allow_html=True)
 
-st.title("Majestic: Торговый Терминал")
+st.title("🎮 Majestic: Торговый Терминал")
 st.markdown("---")
 
 # --- Файлы ---
@@ -173,10 +168,11 @@ def save_settings(trunk_capacity, market_share, budget):
 settings = load_settings()
 
 with st.sidebar:
-    st.markdown("### ПАРАМЕТРЫ")
+    st.markdown("### ⚙️ Параметры")
     trunk_capacity = st.number_input("Вместимость багажника (кг)", min_value=1.0, value=float(settings.get("trunk_capacity", 50.0)), step=1.0)
-    market_share = st.slider("Доля рынка (%)", min_value=1, max_value=100, value=int(settings.get("market_share", 20)), step=1)
-    budget = st.number_input("Бюджет на закупку ($)", min_value=0, value=int(settings.get("budget", 50000)), step=1000)
+    market_share = st.slider("Ваша доля рынка (%)", min_value=1, max_value=100, value=int(settings.get("market_share", 20)), step=1)
+    budget = st.number_input("Ваш бюджет на закупку ($)", min_value=0, value=int(settings.get("budget", 50000)), step=1000)
+    st.info("Настройки сохраняются автоматически.")
 
 if (trunk_capacity != settings.get("trunk_capacity") or 
     market_share != settings.get("market_share") or 
@@ -234,11 +230,11 @@ def save_data():
 # ВКЛАДКИ
 # ==========================================
 tab_input, tab_analysis, tab_cart, tab_charts, tab_restore = st.tabs([
-    "ВВОД ДАННЫХ", 
-    "АНАЛИЗ РЫНКА",
-    "СБОРКА РЕЙСА",
-    "ГРАФИКИ",
-    "БАЗА ДАННЫХ"
+    "📥 Ввод данных", 
+    "📈 Анализ рынка",
+    "🛒 Сборка рейса",
+    "🏆 Графики",
+    "⚙️ База данных"
 ])
 
 # ==========================================
@@ -249,10 +245,10 @@ with tab_input:
     col1, col2 = st.columns(2)
     
     with col1:
-        st.subheader("МАГАЗИНЫ (ЗАКУПКА)")
+        st.subheader("🏪 Магазины (Закупка)")
         shop_select = st.selectbox("Выберите магазин:", st.session_state['shops'], key="shop_sel")
         shop_text = st.text_area("Вставьте текст 'Название, Цена'", height=250, key="shop_txt")
-        if st.button("ЗАГРУЗИТЬ В МАГАЗИН", type="primary"):
+        if st.button("🚀 Загрузить в магазин", type="primary"):
             if shop_text:
                 count = 0
                 for line in shop_text.strip().split('\n'):
@@ -272,9 +268,9 @@ with tab_input:
                     save_data(); st.success(f"Загружено {count} предметов!"); st.rerun()
 
     with col2:
-        st.subheader("МАРКЕТ (ПРОДАЖА)")
+        st.subheader("🛒 Маркет (Продажа)")
         market_text = st.text_area("Вставьте текст 'Название, Цена'", height=250, key="market_txt")
-        if st.button("ЗАГРУЗИТЬ В МАРКЕТ", type="primary"):
+        if st.button("🚀 Загрузить в Маркет", type="primary"):
             if market_text:
                 count = 0
                 for line in market_text.strip().split('\n'):
@@ -337,52 +333,100 @@ with tab_analysis:
         best_item = result.loc[result["Прибыль в день"].idxmax()] if not result.empty else None
         
         col1, col2, col3 = st.columns(3)
-        col1.metric("ПОТЕНЦИАЛЬНАЯ ПРИБЫЛЬ", f"{int(total_profit)} $")
-        col2.metric("ВСЕГО ПРОДАЖ (ШТ)", f"{int(total_items)}")
+        col1.metric("Потенциальная прибыль", f"{int(total_profit)} $")
+        col2.metric("Всего продаж (шт)", f"{int(total_items)}")
         if best_item is not None:
-            col3.metric("ТОП ТОВАР", f"{best_item.name}", f"{int(best_item['Прибыль в день'])} $")
+            col3.metric("Топ товар", f"{best_item.name}", f"{int(best_item['Прибыль в день'])} $")
         
         st.divider()
         display_cols = ["Где купить", "Цена закупки", "Цена продажи (Маркет)", "Вес 1 шт", "Общий спрос в день", "Реально продать в день", "Прибыль в день"]
         st.dataframe(result[display_cols].style.format(precision=1), use_container_width=True)
+        
+        output = io.BytesIO()
+        with pd.ExcelWriter(output, engine='xlsxwriter') as writer:
+            result[display_cols].to_excel(writer, sheet_name='Анализ', index=True)
+            workbook = writer.book
+            worksheet = writer.sheets['Анализ']
+            money_fmt = workbook.add_format({'num_format': '$#,##0', 'bg_color': '#E6F4EA'})
+            worksheet.set_column('A:G', 15, money_fmt)
+        
+        st.download_button(
+            label="📥 Скачать отчет (Excel)",
+            data=output.getvalue(),
+            file_name="majestic_report.xlsx",
+            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        )
     else:
         st.warning("Нет прибыльных позиций.")
 
 # ==========================================
-# ВКЛАДКА 3: КОРЗИНА И РЕЙС (ПЛАНИРОВЩИК)
+# ВКЛАДКА 3: КОРЗИНА И РЕЙС (ПЛАНИРОВЩИК РЕЙСОВ)
 # ==========================================
 with tab_cart:
-    st.header("Планировщик рейсов")
+    st.header("Сборка рейса")
     
-    col_shop, col_cart = st.columns([1, 1])
+    col_shop, col_cart = st.columns([2, 1])
     
     with col_shop:
-        st.subheader("ТОП-10 ДЛЯ ЗАКУПКИ")
+        st.subheader("🔥 Рейтинг по ВЫРУЧКЕ В ДЕНЬ")
         
         if 'result' in locals() and not result.empty:
+            top_chart = result.sort_values("Прибыль в день", ascending=False).head(15).reset_index()
+            top_chart.columns = ["Предмет"] + list(top_chart.columns[1:])
+            
+            fig = px.bar(
+                top_chart,
+                x="Прибыль в день",
+                y="Предмет",
+                orientation='h',
+                text="Прибыль в день",
+                color="Прибыль в день",
+                color_continuous_scale="Reds"
+            )
+            fig.update_layout(
+                height=400,
+                plot_bgcolor="#050505",
+                paper_bgcolor="#050505",
+                font=dict(color="white"),
+                yaxis=dict(autorange="reversed"),
+                coloraxis_showscale=False,
+                margin=dict(l=0, r=0, t=0, b=0)
+            )
+            fig.update_traces(texttemplate='%{text:.0f} $', textposition='outside')
+            st.plotly_chart(fig, use_container_width=True)
+            
+            st.divider()
+            
+            st.subheader("🛍️ Витрина (Топ-10)")
             top_items = result.sort_values("Прибыль в день", ascending=False).head(10)
             
             for index, row in top_items.iterrows():
                 st.markdown(f"""
-                <div style="background-color: #111; padding: 15px; margin-bottom: 10px; border-left: 3px solid #E50000;">
-                    <div style="font-weight: bold; font-size: 16px; color: #FFF;">{index}</div>
-                    <div style="font-size: 12px; color: #888;">Магазин: <span style="color: #E50000;">{row['Где купить']}</span></div>
-                    <div style="font-size: 12px; color: #888;">Закупка: {row['Цена закупки']}$ | Продажа: {row['Цена продажи (Маркет)']}$</div>
-                    <div style="font-size: 16px; color: #00FFAA; font-weight: bold; margin-top: 5px;">+{int(row['Прибыль в день'])} $ в день</div>
+                <div class="item-card">
+                    <div class="item-title">{index}</div>
+                    <div class="item-info">Магазин: {row['Где купить']}</div>
+                    <div class="item-info">Купить: {row['Цена закупки']}$ | Продать: {row['Цена продажи (Маркет)']}$</div>
+                    <div class="item-info">Можно продать: {int(row['Реально продать в день'])} шт/день</div>
+                    <div class="item-profit">+{int(row['Прибыль в день'])} $ в день</div>
                 </div>
                 """, unsafe_allow_html=True)
                 
-                if st.button(f"ДОБАВИТЬ {index}", key=f"add_{index}"):
+                if st.button(f"➕ Добавить {index}", key=f"add_{index}"):
                     if index in st.session_state['cart']:
                         st.session_state['cart'][index] += 1
                     else:
                         st.session_state['cart'][index] = 1
                     st.rerun()
+                    
+        else:
+            st.warning("Нет данных для витрины.")
 
     with col_cart:
-        st.subheader("ПЛАН РЕЙСОВ")
+        st.markdown('<div class="cart-container">', unsafe_allow_html=True)
+        st.subheader("🛒 Планировщик рейсов")
         
-        if st.button("АВТО-СБОРКА РЕЙСОВ", type="primary"):
+        # --- АВТО-СБОРКА С УЧЕТОМ ДНЕВНОГО СПРОСА ---
+        if st.button("🤖 Авто-сборка (по дневному спросу)"):
             st.session_state['cart'] = {}
             remaining_budget = budget
             
@@ -411,7 +455,8 @@ with tab_cart:
         st.markdown("---")
         
         if st.session_state['cart']:
-            # Распределение по рейсам
+            # --- РАСПРЕДЕЛЕНИЕ ПО РЕЙСАМ ---
+            # 1. Собираем общий список предметов (как (название, кол-во, вес, цена_закупки))
             items_to_ship = []
             for item, qty in st.session_state['cart'].items():
                 if 'result' in locals() and item in result.index:
@@ -421,17 +466,19 @@ with tab_cart:
                         "weight": result.loc[item, "Вес 1 шт"],
                         "buy_price": result.loc[item, "Цена закупки"],
                         "total_weight": result.loc[item, "Вес 1 шт"] * qty,
-                        "total_cost": result.loc[item, "Цена закупки"] * qty,
-                        "shop": result.loc[item, "Где купить"]
+                        "total_cost": result.loc[item, "Цена закупки"] * qty
                     })
             
+            # 2. Сортируем по общему весу (чтобы сначала брать тяжелые вещи) или по выгоде
             items_to_ship.sort(key=lambda x: x["total_weight"], reverse=True)
             
+            # 3. Разбиваем на рейсы
             trips = []
             current_trip = []
             current_weight = 0
             
             for item in items_to_ship:
+                # Если предмет сам весит больше багажника, кладем его в отдельный рейс (или обрезаем)
                 if item["weight"] > trunk_capacity:
                     trips.append({"items": [item], "weight": item["total_weight"]})
                     continue
@@ -440,6 +487,7 @@ with tab_cart:
                     current_trip.append(item)
                     current_weight += item["total_weight"]
                 else:
+                    # Если не влезает, закрываем текущий рейс и начинаем новый
                     if current_trip:
                         trips.append({"items": current_trip, "weight": current_weight})
                     current_trip = [item]
@@ -448,45 +496,58 @@ with tab_cart:
             if current_trip:
                 trips.append({"items": current_trip, "weight": current_weight})
             
-            st.subheader(f"ПЛАН РЕЙСОВ: {len(trips)}")
+            # --- ВЫВОД РЕЙСОВ В ВИДЕ ВКЛАДОК ---
+            st.subheader(f"📦 План рейсов: {len(trips)}")
             
-            # Вывод рейсов
-            for i, trip in enumerate(trips):
-                st.markdown(f"### РЕЙС {i+1} ({trip['weight']:.1f} кг)")
-                
-                trip_cost = 0
-                trip_profit = 0
-                
-                for item in trip["items"]:
-                    buy_price = item["buy_price"]
-                    sell_price = result.loc[item["name"], "Цена продажи (Маркет)"]
-                    profit = (sell_price - buy_price) * item["qty"]
+            # Создаем вкладки для каждого рейса
+            trip_tabs = st.tabs([f"Рейс {i+1} ({trip['weight']:.1f} кг)" for i, trip in enumerate(trips)])
+            
+            total_all_cost = 0
+            total_all_profit = 0
+            
+            for i, (tab, trip) in enumerate(zip(trip_tabs, trips)):
+                with tab:
+                    st.markdown(f"**Вес рейса: {trip['weight']:.1f} / {trunk_capacity} кг**")
                     
-                    trip_cost += item["total_cost"]
-                    trip_profit += profit
+                    trip_cost = 0
+                    trip_profit = 0
                     
-                    st.markdown(f"""
-                    <div class="trip-item">
-                        <div class="trip-item-name">{item['name']} — {item['qty']} шт.</div>
-                        <div class="trip-item-shop">КУПИТЬ В: {item['shop']}</div>
-                        <div class="trip-item-info">Вес: {item['total_weight']:.2f} кг | Закупка: {int(item['total_cost'])} $ | Прибыль: +{int(profit)} $</div>
-                    </div>
-                    """, unsafe_allow_html=True)
-                
-                st.markdown(f"**ИТОГО ПО РЕЙСУ: {int(trip_profit)} $**")
-                st.markdown("---")
-                
-            if st.button("ОЧИСТИТЬ ПЛАН"):
+                    for item in trip["items"]:
+                        buy_price = item["buy_price"]
+                        sell_price = result.loc[item["name"], "Цена продажи (Маркет)"]
+                        profit = (sell_price - buy_price) * item["qty"]
+                        
+                        trip_cost += item["total_cost"]
+                        trip_profit += profit
+                        
+                        st.markdown(f"**{item['name']}** — {item['qty']} шт.")
+                        st.caption(f"Вес: {item['total_weight']:.2f} кг | Закупка: {int(item['total_cost'])} $ | Прибыль: +{int(profit)} $")
+                        st.markdown("---")
+                        
+                    st.success(f"**Итого по рейсу:** Затраты: {int(trip_cost)} $ | Прибыль: {int(trip_profit)} $")
+                    
+                    total_all_cost += trip_cost
+                    total_all_profit += trip_profit
+            
+            st.divider()
+            st.markdown(f"### Общая сумма всех рейсов:")
+            st.markdown(f"**Затраты:** {int(total_all_cost)} $")
+            st.markdown(f"**Прибыль:** {int(total_all_profit)} $")
+            
+            if st.button("🗑️ Очистить все рейсы"):
                 st.session_state['cart'] = {}
                 st.rerun()
+                
         else:
-            st.info("План рейсов пуст.")
+            st.info("Корзина пуста.")
+        
+        st.markdown('</div>', unsafe_allow_html=True)
 
 # ==========================================
 # ВКЛАДКА 4: ГРАФИКИ
 # ==========================================
 with tab_charts:
-    st.header("Графики")
+    st.header("Графики всех товаров")
     
     if 'result' in locals() and not result.empty:
         plot_data = result[result["Прибыль в день"] > 0].copy()
@@ -500,19 +561,20 @@ with tab_charts:
             top_data = plot_data.sort_values("Прибыль в день", ascending=False)
             top_data = top_data.reset_index().rename(columns={'index': 'Предмет'})
 
+            st.subheader("🏆 Все прибыльные позиции (Топ-30)")
             fig_bar = px.bar(
-                top_data.head(20),
+                top_data.head(30),
                 x="Прибыль в день",
                 y="Предмет",
                 orientation='h',
                 text="Прибыль в день",
                 color="Прибыль в день",
-                color_continuous_scale=["#333", "#E50000"] # Градиент от серого к красному
+                color_continuous_scale="Reds"
             )
             fig_bar.update_layout(
-                height=600,
-                plot_bgcolor="#0A0A0A",
-                paper_bgcolor="#0A0A0A",
+                height=800,
+                plot_bgcolor="#050505",
+                paper_bgcolor="#050505",
                 font=dict(color="white"),
                 yaxis=dict(autorange="reversed"),
                 coloraxis_showscale=False
@@ -520,16 +582,17 @@ with tab_charts:
             fig_bar.update_traces(texttemplate='%{text:.0f} $', textposition='outside')
             st.plotly_chart(fig_bar, use_container_width=True)
         else:
-            st.warning("Нет данных.")
+            st.warning("Нет прибыльных позиций для графика.")
     else:
-        st.warning("Сначала заполните данные.")
+        st.warning("Сначала заполните данные на вкладке 'Анализ рынка'.")
 
 # ==========================================
 # ВКЛАДКА 5: БАЗА ДАННЫХ
 # ==========================================
 with tab_restore:
-    st.header("База данных")
+    st.header("⚙️ База данных")
     
+    st.subheader("Ручная корректировка")
     edited_df = st.data_editor(
         st.session_state['df'], 
         use_container_width=True, 
@@ -546,6 +609,7 @@ with tab_restore:
         st.rerun()
         
     st.divider()
+    st.subheader("Восстановление из файла")
     uploaded_file = st.file_uploader("Загрузите CSV", type="csv")
     if uploaded_file is not None:
         try:
@@ -557,7 +621,7 @@ with tab_restore:
             new_df = new_df[expected_cols]
             st.session_state['df'] = new_df
             save_data()
-            st.success("База данных восстановлена!")
+            st.success("✅ База данных восстановлена!")
             st.rerun()
         except Exception as e:
             st.error(f"Ошибка: {e}")
