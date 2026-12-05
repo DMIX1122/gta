@@ -5,25 +5,25 @@ import plotly.express as px
 import io
 
 # ==========================================
-# НАСТРОЙКА ДИЗАЙНА (CSS) - MAJESTIC OFFICIAL V11
+# НАСТРОЙКА ДИЗАЙНА (CSS) - NEON MAJESTIC V12
 # ==========================================
 st.set_page_config(page_title="Majestic: Торговый Терминал", layout="wide")
 
 st.markdown("""
 <style>
-    /* Основной фон - глубокий черный, без градиентов */
+    /* Основной фон - темный с легким неоновым фиолетовым градиентом */
     .stApp {
-        background-color: #0A0A0A;
-        color: #FFFFFF;
-        font-family: 'Roboto', 'Arial', sans-serif;
+        background: radial-gradient(circle at top right, #1A001A 0%, #050505 100%);
+        color: #E0E0E0;
     }
     
-    /* Заголовки - строгие, огромные, капсом */
+    /* Заголовки с неоновым свечением */
     h1, h2, h3 {
         color: #FFFFFF !important;
         font-family: 'Arial Black', Impact, sans-serif;
         text-transform: uppercase;
         letter-spacing: 1px;
+        text-shadow: 0 0 10px rgba(255, 0, 85, 0.5); /* Малиновое свечение */
         margin-bottom: 20px;
     }
     h1 {
@@ -32,7 +32,7 @@ st.markdown("""
         padding-bottom: 15px;
     }
     
-    /* Вкладки - как в меню Majestic (строгие, без скруглений) */
+    /* Вкладки - строгие, но с неоновым акцентом */
     .stTabs [data-baseweb="tab-list"] {
         gap: 0px;
         background-color: transparent;
@@ -47,26 +47,30 @@ st.markdown("""
         text-transform: uppercase;
         padding: 0 30px;
         border-bottom: 3px solid transparent;
+        transition: 0.3s;
     }
     .stTabs [aria-selected="true"] {
         color: #FFFFFF;
-        border-bottom: 3px solid #E50000; /* Ярко-красный Majestic */
+        border-bottom: 3px solid #FF0055; /* Неоновый малиновый */
+        text-shadow: 0 0 15px #FF0055;
     }
     
-    /* Метрики (карточки) - строгие черные блоки с левой красной полосой */
+    /* Метрики (карточки с цифрами) - неоновый зеленый и малиновый */
     [data-testid="stMetric"] {
-        background-color: #111111;
+        background: linear-gradient(135deg, #1A0B1A 0%, #0A0A0A 100%);
         border-radius: 0px;
         padding: 20px;
-        border-left: 4px solid #E50000;
+        border-left: 4px solid #00FFAA; /* Неоновый зеленый */
         border-top: 1px solid #222;
         border-right: 1px solid #222;
         border-bottom: 1px solid #222;
+        box-shadow: 0 0 15px rgba(0, 255, 170, 0.1);
     }
     [data-testid="stMetricValue"] {
-        color: #FFFFFF;
+        color: #00FFAA;
         font-size: 34px;
         font-weight: 900;
+        text-shadow: 0 0 10px rgba(0, 255, 170, 0.3);
     }
     [data-testid="stMetricLabel"] {
         color: #888;
@@ -76,26 +80,28 @@ st.markdown("""
         letter-spacing: 1px;
     }
     
-    /* Кнопки - ярко-красные, квадратные (как "Купить день" или "Создать тикет") */
+    /* Кнопки - градиентные с неоновой тенью */
     .stButton>button {
-        background-color: #E50000;
+        background: linear-gradient(90deg, #FF0055, #CC0044);
         color: #FFFFFF;
         border-radius: 0px;
         font-weight: 900;
         text-transform: uppercase;
         border: none;
         padding: 12px 20px;
-        transition: 0.1s;
+        transition: 0.2s;
+        box-shadow: 0 0 10px rgba(255, 0, 85, 0.5);
         width: 100%;
     }
     .stButton>button:hover {
-        background-color: #FF1A1A;
-        color: #FFFFFF;
+        background: linear-gradient(90deg, #CC0044, #990033);
+        box-shadow: 0 0 25px rgba(255, 0, 85, 0.9);
+        transform: scale(1.02);
     }
     
-    /* Поля ввода - темные, с тонкой серой рамкой */
+    /* Поля ввода */
     .stTextArea textarea, .stNumberInput input, .stSelectbox select {
-        background-color: #111111 !important;
+        background-color: #0A0A0A !important;
         color: #FFFFFF !important;
         border: 1px solid #333 !important;
         border-radius: 0px !important;
@@ -104,27 +110,29 @@ st.markdown("""
     /* Сайдбар */
     [data-testid="stSidebar"] {
         background-color: #0A0A0A;
-        border-right: 1px solid #333;
+        border-right: 1px solid #FF0055;
     }
     
-    /* Прогресс-бар (полоска) */
+    /* Прогресс-бар */
     .stProgress > div > div > div > div {
         background-image: none;
-        background-color: #E50000;
+        background-color: #00FFAA;
     }
     
-    /* Карточки товаров (как в "Заданиях" Majestic) */
+    /* Карточки товаров (Витрина) - неоновая подсветка при наведении */
     .item-card {
         background-color: #111111;
         border: 1px solid #222;
-        border-left: 3px solid #E50000;
+        border-left: 3px solid #FF0055;
         padding: 15px;
         margin-bottom: 10px;
         transition: 0.2s;
     }
     .item-card:hover {
         background-color: #1A1A1A;
-        border-color: #E50000;
+        border-color: #FF0055;
+        box-shadow: 0 0 20px rgba(255, 0, 85, 0.3);
+        transform: translateY(-2px);
     }
     .item-title {
         font-weight: bold;
@@ -140,9 +148,10 @@ st.markdown("""
     }
     .item-profit {
         font-size: 18px;
-        color: #FFFFFF;
+        color: #00FFAA; /* Зеленая прибыль */
         font-weight: bold;
         margin-top: 10px;
+        text-shadow: 0 0 8px rgba(0, 255, 170, 0.4);
     }
     
     /* Стили для плана рейсов */
@@ -153,17 +162,18 @@ st.markdown("""
         text-transform: uppercase;
         margin-top: 20px;
         margin-bottom: 10px;
-        border-bottom: 1px solid #333;
+        border-bottom: 2px solid #FF0055;
         padding-bottom: 5px;
+        text-shadow: 0 0 10px rgba(255, 0, 85, 0.5);
     }
     .trip-item {
         background-color: #111;
         padding: 12px;
         margin-bottom: 5px;
-        border-left: 3px solid #E50000;
+        border-left: 3px solid #00FFAA;
     }
     .trip-item-shop {
-        color: #E50000; /* Красный магазин */
+        color: #FF0055; /* Малиновый магазин */
         font-weight: bold;
         font-size: 14px;
     }
@@ -382,7 +392,7 @@ with tab_cart:
                 st.markdown(f"""
                 <div class="item-card">
                     <div class="item-title">{index}</div>
-                    <div class="item-info">Магазин: <span style="color: #E50000;">{row['Где купить']}</span></div>
+                    <div class="item-info">Магазин: <span style="color: #FF0055;">{row['Где купить']}</span></div>
                     <div class="item-info">Закупка: {row['Цена закупки']}$ | Продажа: {row['Цена продажи (Маркет)']}$</div>
                     <div class="item-info">Можно продать: {int(row['Реально продать в день'])} шт/день</div>
                     <div class="item-profit">+{int(row['Прибыль в день'])} $ в день</div>
@@ -520,12 +530,12 @@ with tab_charts:
                 orientation='h',
                 text="Прибыль в день",
                 color="Прибыль в день",
-                color_continuous_scale=["#333", "#E50000"] # Градиент от серого к красному
+                color_continuous_scale=["#222", "#FF0055"] # Черный-малиновый
             )
             fig_bar.update_layout(
                 height=600,
-                plot_bgcolor="#0A0A0A",
-                paper_bgcolor="#0A0A0A",
+                plot_bgcolor="#050505",
+                paper_bgcolor="#050505",
                 font=dict(color="white"),
                 yaxis=dict(autorange="reversed"),
                 coloraxis_showscale=False
