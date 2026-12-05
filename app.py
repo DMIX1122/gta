@@ -202,7 +202,7 @@ with tab_dumping:
             st.info(f"Прибыль за штуку: **{int(suggested_profit)} $**")
 
 # ============================================================
-# ВКЛАДКА 4: ТЕПЛОВАЯ КАРТА И АНАЛИЗ (ИНТЕРАКТИВНЫЙ ГРАФИК)
+# ВКЛАДКА 4: ТЕПЛОВАЯ КАРТА И АНАЛИЗ (ИСПРАВЛЕННЫЙ ГРАФИК)
 # ============================================================
 with tab_analysis:
     st.header("🔥 Анализ прибыльности")
@@ -210,19 +210,24 @@ with tab_analysis:
     df = st.session_state['df']
     shops_cols = [col for col in df.columns if col not in ["Маркет", "Вес 1 шт", "Спрос в день"]]
     
-    shops_df = df[shops_cols].replace(0, pd.NA)
+    # Принудительно делаем все числовые, чтобы избежать ошибок
+    df_numeric = df.copy()
+    for col in df_numeric.columns:
+        df_numeric[col] = pd.to_numeric(df_numeric[col], errors='coerce').fillna(0)
+
+    shops_df = df_numeric[shops_cols].replace(0, pd.NA)
     min_prices = shops_df.min(axis=1)
     valid_rows = shops_df.dropna(how='all')
     best_shop_idx = valid_rows.idxmin(axis=1)
     
-    result = pd.DataFrame(index=df.index)
-    result["Вес 1 шт"] = df["Вес 1 шт"]
-    result["Общий спрос в день"] = df["Спрос в день"]
+    result = pd.DataFrame(index=df_numeric.index)
+    result["Вес 1 шт"] = df_numeric["Вес 1 шт"]
+    result["Общий спрос в день"] = df_numeric["Спрос в день"]
     result["Где купить"] = best_shop_idx
     result["Цена закупки"] = min_prices
-    result["Цена продажи (Маркет)"] = df["Маркет"]
+    result["Цена продажи (Маркет)"] = df_numeric["Маркет"]
     result["Прибыль с 1 шт"] = result["Цена продажи (Маркет)"] - result["Цена закупки"]
-    result["Влезет в багажник (шт)"] = (trunk_capacity / result["Вес 1 шт"]).apply(lambda x: int(x) if pd.notnull(x) and x != float('inf') else 0)
+    result["Влезет в багажник (шт)"] = (trunk_capacity / result["Вес 1 шт"].replace(0, 1)).apply(lambda x: int(x) if pd.notnull(x) and x != float('inf') else 0)
     result["Ваш объем продаж (шт)"] = (result["Общий спрос в день"] * (market_share / 100)).apply(lambda x: int(x) if pd.notnull(x) else 0)
     result["Реально продать в день"] = result[["Влезет в багажник (шт)", "Ваш объем продаж (шт)"]].min(axis=1)
     result["Прибыль в день"] = result["Прибыль с 1 шт"] * result["Реально продать в день"]
@@ -236,10 +241,17 @@ with tab_analysis:
         plot_data = result[result["Прибыль в день"] > 0].copy()
         
         if not plot_data.empty:
-            # Подготавливаем данные для графика
+            # Принудительно делаем числовые колонки числами
+            for col in ["Прибыль с 1 шт", "Реально продать в день", "Прибыль в день", "Вес 1 шт", "Цена закупки", "Цена продажи (Маркет)"]:
+                plot_data[col] = pd.to_numeric(plot_data[col], errors='coerce')
+
+            # Удаляем строки с NaN, чтобы график не падал
+            plot_data = plot_data.dropna(subset=["Прибыль с 1 шт", "Реально продать в день", "Прибыль в день"])
+            
+            # Сбрасываем индекс
             plot_data = plot_data.reset_index().rename(columns={'index': 'Предмет'})
             
-            # Создаем интерактивный график (Scatter Plot)
+            # Строим график
             fig = px.scatter(
                 plot_data,
                 x="Прибыль с 1 шт",
@@ -261,7 +273,6 @@ with tab_analysis:
                 title="Карта прибыльности: Маржа vs Объем"
             )
             
-            # Настраиваем внешний вид
             fig.update_layout(
                 height=600,
                 plot_bgcolor="#111",
@@ -277,7 +288,6 @@ with tab_analysis:
             )
 
             st.plotly_chart(fig, use_container_width=True)
-            
             st.info("💡 **Как читать:** По горизонтали — маржа с 1 шт, по вертикали — сколько штук вы продадите за день. Размер круга = ваша итоговая прибыль за день. Идеал — правый верхний угол.")
         else:
             st.warning("Все текущие позиции убыточны.")
