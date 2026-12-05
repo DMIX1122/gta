@@ -2,29 +2,47 @@ import streamlit as st
 import pandas as pd
 import re
 
-# ... (все ваши импорты и база данных items/shops/df остаются без изменений) ...
-
 st.set_page_config(page_title="GTA 5 RP: Цены 24/7", layout="wide")
 st.title("📸 Ввод данных 24/7")
 
-# --- Данные ---
+# --- Инициализация данных ---
 if 'items' not in st.session_state:
-    st.session_state['items'] = [...] # (Ваш список предметов)
+    st.session_state['items'] = [
+        "Набор отверток", "Скотч", "Рация", "Веревка", "Пачка сигарет", "Дверной замок", 
+        "Пачка сигар Estancia", "Бонг", "Зажигалка", "Стакан Кофе", "Бумбокс", "Аптечка", 
+        "Пиво Ribwasser", "Гамбургер", "Гитара", "Молоко", "Лейка", "Банка eCola", 
+        "Шоколад Meteorite", "Шоколад EgoChaser", "Кабельная стяжка", "SIM-карта", 
+        "Бинт медицинский", "Нож", "Пустой мешок", "Игральные кости", "Лотерейный билет", 
+        "Заготовка под ключ", "Вейп", "Кальян", "Роза", "Мишка", "Парашют", "Гриль", 
+        "Семена картофеля", "Семена капусты", "Семена тыквы", "Семена кукурузы", 
+        "Семена пшеницы", "Семена банана", "Кошелек", "Dragy", "Огурец", "Баклажан", 
+        "Свекла", "Перец", "Бутылка воды", "Лук", "Морковь", "Яблоко", "Яйцо", "Сыр", 
+        "Сливочное масло", "Помидор", "Рис", "Пшено", "Лапша", "Мед", "Баллончик с краской", 
+        "Чипсы", "Корн-дог", "Лимонад"
+    ]
+
 if 'shops' not in st.session_state:
     st.session_state['shops'] = [f"24/7 №{i}" for i in range(1, 23)]
+
 if 'df' not in st.session_state:
-    # (Ваша инициализация df с данными 9-ки)
-    pass
+    cols = st.session_state['shops'] + ["Маркет", "Кол-во_в_наборе"]
+    st.session_state['df'] = pd.DataFrame(0.0, index=st.session_state['items'], columns=cols)
+    st.session_state['df']['Кол-во_в_наборе'] = 1.0
+
+    # Данные 9-ки
+    data_9 = {
+        "Набор отверток": 450, "Скотч": 230, "Рация": 3110, "Веревка": 250, "Пачка сигарет": 115, 
+        "Дверной замок": 3803, "Пачка сигар Estancia": 425, "Бонг": 2000
+    }
+    for item, price in data_9.items():
+        if item in st.session_state['df'].index:
+            st.session_state['df'].loc[item, "24/7 №9"] = float(price)
 
 # --- Вкладки ---
-tab_text, tab_ai, tab_analysis = st.tabs([
-    "⌨️ Быстрый ввод (Текст)",
-    "📸 Вставка из буфера (Ctrl+V)", 
-    "📈 Анализ и Расчет"
-])
+tab_text, tab_analysis = st.tabs(["⌨️ Быстрый ввод (Текст)", "📈 Анализ и Расчет"])
 
 # ============================================================
-# ВКЛАДКА 1: БЫСТРЫЙ ТЕКСТОВЫЙ ВВОД (ТО, ЧТО Я БУДУ ПРИСЫЛАТЬ)
+# ВКЛАДКА 1: БЫСТРЫЙ ТЕКСТОВЫЙ ВВОД
 # ============================================================
 with tab_text:
     st.header("Массовый ввод из текста")
@@ -42,26 +60,30 @@ with tab_text:
         if text_data:
             count = 0
             lines = text_data.strip().split('\n')
+            
             for line in lines:
                 if ',' in line:
                     parts = line.rsplit(',', 1)
-                    item_name = parts[0].strip()
-                    price_str = parts[1].strip().replace('$', '').replace(' ', '')
-                    
-                    try:
-                        price = float(price_str)
-                        # Ищем совпадение в базе (нечеткий поиск)
-                        matched_item = None
-                        for our_item in st.session_state['items']:
-                            if our_item.lower() in item_name.lower() or item_name.lower() in our_item.lower():
-                                matched_item = our_item
-                                break
+                    if len(parts) == 2:
+                        item_name = str(parts[0]).strip()
+                        price_str = str(parts[1]).strip().replace('$', '').replace(' ', '')
                         
-                        if matched_item:
-                            st.session_state['df'].loc[matched_item, shop_select] = price
-                            count += 1
-                    except ValueError:
-                        continue
+                        try:
+                            price = float(price_str)
+                            matched_item = None
+                            
+                            # Безопасный поиск совпадений
+                            for our_item in st.session_state['items']:
+                                if isinstance(our_item, str) and isinstance(item_name, str):
+                                    if our_item.lower() in item_name.lower() or item_name.lower() in our_item.lower():
+                                        matched_item = our_item
+                                        break
+                            
+                            if matched_item:
+                                st.session_state['df'].loc[matched_item, shop_select] = price
+                                count += 1
+                        except ValueError:
+                            continue
             
             if count > 0:
                 st.success(f"Успешно загружено {count} предметов в {shop_select}!")
@@ -71,4 +93,36 @@ with tab_text:
         else:
             st.warning("Поле пустое.")
 
-# ... (Вкладки 2 и 3 с ИИ и Анализом остаются как были) ...
+# ============================================================
+# ВКЛАДКА 2: АНАЛИЗ
+# ============================================================
+with tab_analysis:
+    st.header("📈 Анализ выгоды")
+    df = st.session_state['df']
+    shops_cols = st.session_state['shops']
+    shops_df = df[shops_cols].replace(0, pd.NA)
+    qty = df["Кол-во_в_наборе"].replace(0, 1)
+    price_per_unit = shops_df.div(qty, axis=0)
+    min_prices = price_per_unit.min(axis=1)
+    best_shop_idx = price_per_unit.idxmin(axis=1)
+    result = pd.DataFrame(index=df.index)
+    result["Где купить"] = best_shop_idx
+    result["Цена за 1 шт (Закупка)"] = min_prices
+    result["Цена за 1 шт (Маркет)"] = df["Маркет"]
+    result["Прибыль за 1 шт"] = result["Цена за 1 шт (Маркет)"] - result["Цена за 1 шт (Закупка)"]
+    result = result.dropna()
+    
+    if result.empty:
+        st.warning("Пока нет данных для анализа.")
+    else:
+        result = result.sort_values("Прибыль за 1 шт", ascending=False)
+        result = result[result["Прибыль за 1 шт"] > 0]
+        st.subheader("🏆 Топ прибыльных позиций")
+        st.dataframe(result.style.format(precision=1), use_container_width=True)
+
+    st.divider()
+    st.subheader("🛠 Ручная корректировка")
+    edited_df = st.data_editor(df, use_container_width=True, height=500, key="manual_editor")
+    if not edited_df.equals(df):
+        st.session_state['df'] = edited_df
+        st.rerun()
