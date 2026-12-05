@@ -5,19 +5,20 @@ import plotly.express as px
 import io
 
 # ==========================================
-# НАСТРОЙКА ДИЗАЙНА (CSS) - MAJESTIC STYLE FINAL
+# НАСТРОЙКА ДИЗАЙНА (CSS) - MAJESTIC UI CLONE
 # ==========================================
 st.set_page_config(page_title="Majestic: Торговый Терминал", layout="wide")
 
 st.markdown("""
 <style>
-    /* Основной фон - глубокий черный */
+    /* Основной фон - глубокий черный, как в Majestic */
     .stApp {
-        background-color: #0A0A0A;
-        color: #FFFFFF;
+        background-color: #0b0b0b;
+        color: #E0E0E0;
+        font-family: 'Roboto', 'Arial', sans-serif;
     }
     
-    /* Заголовки в стиле Majestic */
+    /* Заголовки - строгие, капсом */
     h1, h2, h3 {
         color: #FFFFFF !important;
         font-family: 'Arial Black', Impact, sans-serif;
@@ -26,11 +27,12 @@ st.markdown("""
         margin-bottom: 20px;
     }
     h1 {
-        font-size: 3rem;
-        text-shadow: 0 0 20px rgba(255, 255, 255, 0.2);
+        font-size: 2.5rem;
+        border-bottom: 2px solid #333;
+        padding-bottom: 10px;
     }
     
-    /* Вкладки */
+    /* Вкладки - как в меню Majestic */
     .stTabs [data-baseweb="tab-list"] {
         gap: 0px;
         background-color: transparent;
@@ -39,7 +41,7 @@ st.markdown("""
     .stTabs [data-baseweb="tab"] {
         height: 60px;
         background-color: transparent;
-        color: #666;
+        color: #888;
         font-weight: 900;
         font-size: 14px;
         text-transform: uppercase;
@@ -48,113 +50,132 @@ st.markdown("""
     }
     .stTabs [aria-selected="true"] {
         color: #FFFFFF;
-        border-bottom: 3px solid #E50000; /* Красный Majestic */
+        border-bottom: 3px solid #ff0055; /* Розовый Majestic */
     }
     
-    /* Метрики (карточки) */
+    /* Метрики (карточки с цифрами) - строгие черные блоки */
     [data-testid="stMetric"] {
-        background-color: #111111;
+        background-color: #161616;
         border-radius: 0px;
         padding: 20px;
-        border-left: 4px solid #E50000;
+        border: 1px solid #333;
+        border-left: 4px solid #ff0055;
     }
     [data-testid="stMetricValue"] {
         color: #FFFFFF;
-        font-size: 36px;
+        font-size: 32px;
         font-weight: 900;
     }
     [data-testid="stMetricLabel"] {
-        color: #666;
-        font-size: 14px;
+        color: #888;
+        font-size: 12px;
         text-transform: uppercase;
         font-weight: bold;
         letter-spacing: 1px;
     }
     
-    /* Кнопки */
+    /* Кнопки - квадратные, с розовым акцентом (как "SANG" или "Купить день") */
     .stButton>button {
-        background-color: #E50000;
+        background-color: #ff0055;
         color: #FFFFFF;
         border-radius: 0px;
         font-weight: 900;
         text-transform: uppercase;
         border: none;
-        padding: 15px 20px;
+        padding: 12px 20px;
         transition: 0.2s;
         width: 100%;
     }
     .stButton>button:hover {
-        background-color: #FF1A1A;
-        color: #000000;
-        box-shadow: 0 0 20px rgba(229, 0, 0, 0.5);
+        background-color: #cc0044;
+        color: #FFFFFF;
     }
     
-    /* Поля ввода */
+    /* Поля ввода - темные, с тонкой рамкой */
     .stTextArea textarea, .stNumberInput input, .stSelectbox select {
-        background-color: #111111 !important;
+        background-color: #161616 !important;
         color: #FFFFFF !important;
         border: 1px solid #333 !important;
         border-radius: 0px !important;
     }
     
-    /* Сайдбар */
+    /* Сайдбар - черный */
     [data-testid="stSidebar"] {
-        background-color: #0A0A0A;
+        background-color: #0b0b0b;
         border-right: 1px solid #333;
     }
     
     /* Прогресс-бар */
     .stProgress > div > div > div > div {
         background-image: none;
-        background-color: #E50000;
+        background-color: #ff0055;
     }
     
-    /* Стили для плана рейсов (карточки) */
-    .trip-container {
-        background-color: #111111;
-        padding: 20px;
-        margin-bottom: 20px;
-        border-left: 4px solid #E50000;
+    /* Карточки товаров (как в "Календаре" Majestic) */
+    .item-card {
+        background-color: #161616;
+        border: 1px solid #333;
+        border-left: 4px solid #ff0055;
+        padding: 15px;
+        margin-bottom: 10px;
+        transition: 0.2s;
     }
-    .trip-header {
-        color: #FFFFFF;
-        font-size: 20px;
-        font-weight: 900;
-        text-transform: uppercase;
-        margin-bottom: 15px;
-        border-bottom: 1px solid #333;
-        padding-bottom: 10px;
+    .item-card:hover {
+        background-color: #1f1f1f;
+        border-color: #ff0055;
     }
-    .trip-item {
-        margin-bottom: 15px;
-    }
-    .trip-item-name {
+    .item-title {
         font-weight: bold;
         font-size: 16px;
-        color: #FFFFFF;
+        color: #FFF;
+        text-transform: uppercase;
+        margin-bottom: 5px;
     }
-    .trip-item-shop {
-        font-size: 14px;
-        color: #E50000; /* Красный акцент на магазине */
-        font-weight: bold;
-    }
-    .trip-item-info {
+    .item-info {
         font-size: 13px;
         color: #888;
+        margin-bottom: 2px;
     }
-    .trip-total {
-        margin-top: 20px;
-        padding-top: 15px;
-        border-top: 1px solid #333;
+    .item-profit {
+        font-size: 18px;
         color: #00FFAA;
         font-weight: bold;
-        font-size: 16px;
+        margin-top: 10px;
+    }
+    
+    /* Контейнер для корзины */
+    .cart-container {
+        background-color: #111;
+        border: 1px solid #333;
+        padding: 20px;
+    }
+    
+    /* Стили для плана рейсов */
+    .trip-header {
+        color: #FFFFFF;
+        font-size: 18px;
+        font-weight: 900;
+        text-transform: uppercase;
+        margin-top: 20px;
+        margin-bottom: 10px;
+        border-bottom: 1px solid #333;
+        padding-bottom: 5px;
+    }
+    .trip-item {
+        background-color: #161616;
+        padding: 10px;
+        margin-bottom: 5px;
+        border-left: 3px solid #ff0055;
+    }
+    .trip-item-shop {
+        color: #ff0055;
+        font-weight: bold;
+        font-size: 14px;
     }
 </style>
 """, unsafe_allow_html=True)
 
 st.title("Majestic: Торговый Терминал")
-st.markdown("---")
 
 # --- Файлы ---
 DATA_FILE = "data.csv"
@@ -349,10 +370,10 @@ with tab_analysis:
         st.warning("Нет прибыльных позиций.")
 
 # ==========================================
-# ВКЛАДКА 3: КОРЗИНА И РЕЙС (ПЛАНИРОВЩИК)
+# ВКЛАДКА 3: КОРЗИНА И РЕЙС (СТАРЫЙ ФОРМАТ + МАГАЗИНЫ)
 # ==========================================
 with tab_cart:
-    st.header("Планировщик рейсов")
+    st.header("Сборка рейса")
     
     col_shop, col_cart = st.columns([1, 1])
     
@@ -364,11 +385,12 @@ with tab_cart:
             
             for index, row in top_items.iterrows():
                 st.markdown(f"""
-                <div style="background-color: #111; padding: 15px; margin-bottom: 10px; border-left: 3px solid #E50000;">
-                    <div style="font-weight: bold; font-size: 16px; color: #FFF;">{index}</div>
-                    <div style="font-size: 12px; color: #888;">Магазин: <span style="color: #E50000;">{row['Где купить']}</span></div>
-                    <div style="font-size: 12px; color: #888;">Закупка: {row['Цена закупки']}$ | Продажа: {row['Цена продажи (Маркет)']}$</div>
-                    <div style="font-size: 16px; color: #00FFAA; font-weight: bold; margin-top: 5px;">+{int(row['Прибыль в день'])} $ в день</div>
+                <div class="item-card">
+                    <div class="item-title">{index}</div>
+                    <div class="item-info">Магазин: <span style="color: #ff0055;">{row['Где купить']}</span></div>
+                    <div class="item-info">Закупка: {row['Цена закупки']}$ | Продажа: {row['Цена продажи (Маркет)']}$</div>
+                    <div class="item-info">Можно продать: {int(row['Реально продать в день'])} шт/день</div>
+                    <div class="item-profit">+{int(row['Прибыль в день'])} $ в день</div>
                 </div>
                 """, unsafe_allow_html=True)
                 
@@ -411,7 +433,6 @@ with tab_cart:
         st.markdown("---")
         
         if st.session_state['cart']:
-            # Распределение по рейсам
             items_to_ship = []
             for item, qty in st.session_state['cart'].items():
                 if 'result' in locals() and item in result.index:
@@ -448,11 +469,8 @@ with tab_cart:
             if current_trip:
                 trips.append({"items": current_trip, "weight": current_weight})
             
-            st.subheader(f"ПЛАН РЕЙСОВ: {len(trips)}")
-            
-            # Вывод рейсов
             for i, trip in enumerate(trips):
-                st.markdown(f"### РЕЙС {i+1} ({trip['weight']:.1f} кг)")
+                st.markdown(f"<div class='trip-header'>РЕЙС {i+1} ({trip['weight']:.1f} кг)</div>", unsafe_allow_html=True)
                 
                 trip_cost = 0
                 trip_profit = 0
@@ -467,13 +485,13 @@ with tab_cart:
                     
                     st.markdown(f"""
                     <div class="trip-item">
-                        <div class="trip-item-name">{item['name']} — {item['qty']} шт.</div>
+                        <div style="font-weight: bold; color: #FFF;">{item['name']} — {item['qty']} шт.</div>
                         <div class="trip-item-shop">КУПИТЬ В: {item['shop']}</div>
-                        <div class="trip-item-info">Вес: {item['total_weight']:.2f} кг | Закупка: {int(item['total_cost'])} $ | Прибыль: +{int(profit)} $</div>
+                        <div style="font-size: 12px; color: #888;">Вес: {item['total_weight']:.2f} кг | Закупка: {int(item['total_cost'])} $ | Прибыль: +{int(profit)} $</div>
                     </div>
                     """, unsafe_allow_html=True)
                 
-                st.markdown(f"**ИТОГО ПО РЕЙСУ: {int(trip_profit)} $**")
+                st.markdown(f"**ИТОГО: {int(trip_profit)} $**")
                 st.markdown("---")
                 
             if st.button("ОЧИСТИТЬ ПЛАН"):
@@ -507,12 +525,12 @@ with tab_charts:
                 orientation='h',
                 text="Прибыль в день",
                 color="Прибыль в день",
-                color_continuous_scale=["#333", "#E50000"] # Градиент от серого к красному
+                color_continuous_scale=["#222", "#ff0055"] # Черный-розовый градиент
             )
             fig_bar.update_layout(
                 height=600,
-                plot_bgcolor="#0A0A0A",
-                paper_bgcolor="#0A0A0A",
+                plot_bgcolor="#0b0b0b",
+                paper_bgcolor="#0b0b0b",
                 font=dict(color="white"),
                 yaxis=dict(autorange="reversed"),
                 coloraxis_showscale=False
