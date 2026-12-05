@@ -5,14 +5,14 @@ import numpy as np
 from PIL import Image
 import io
 import re
-import base64
 
-from paste_component import st_paste_image # Импорт компонента
+# Импортируем готовый компонент для вставки
+from streamlit_paste_button import paste_image_button as pbutton
 
 st.set_page_config(page_title="GTA 5 RP: Цены 24/7", layout="wide")
 st.title("📸 Распознавание 24/7 через Ctrl+V")
 
-# ... (Блок с items, shops и df остается без изменений) ...
+# --- Данные (этот блок не менялся) ---
 if 'items' not in st.session_state:
     st.session_state['items'] = [
         "Набор отверток", "Скотч", "Рация", "Веревка", "Пачка сигарет", "Дверной замок", 
@@ -59,6 +59,7 @@ if 'df' not in st.session_state:
     st.session_state['df'].loc["Пачка сигарет", "Кол-во_в_наборе"] = 12
     st.session_state['df'].loc["Пачка сигар Estancia", "Кол-во_в_наборе"] = 6
 
+# --- EasyOCR ---
 @st.cache_resource
 def load_ocr():
     return easyocr.Reader(['ru', 'en'], gpu=False)
@@ -85,42 +86,50 @@ def parse_image_with_easyocr(image):
         st.error(f"Ошибка EasyOCR: {e}")
         return {}
 
+# --- Вкладки ---
 tab_ai, tab_analysis = st.tabs(["📸 Вставка из буфера (Ctrl+V)", "📈 Анализ и Расчет"])
 
+# ============================================================
+# ВКЛАДКА 1: ВСТАВКА ИЗ БУФЕРА (ИСПРАВЛЕНА)
+# ============================================================
 with tab_ai:
     st.header("Вставка скриншота из буфера обмена")
+    st.write("1. Сделайте скриншот в игре (Print Screen).")
+    st.write("2. Нажмите на кнопку ниже и нажмите **Ctrl+V** (или Cmd+V).")
+    
     shop_select = st.selectbox("В какой магазин загружаем данные?", st.session_state['shops'])
     
-    # ВОТ ЗДЕСЬ ДОЛЖНО БЫТЬ БЕЗ KEY
-    pasted_base64 = st_paste_image()
+    # Используем готовую библиотеку. Она возвращает объект PasteResult
+    paste_result = pbutton("📋 Вставить скриншот из буфера")
+    
+    # Если картинка вставлена (image_data не None)
+    if paste_result.image_data is not None:
+        image = paste_result.image_data
+        
+        st.success("✅ Изображение успешно вставлено!")
+        st.image(image, caption="Вставленный скриншот", width=500)
+        
+        if st.button("🚀 Распознать и сохранить", type="primary"):
+            with st.spinner("EasyOCR читает цены..."):
+                parsed_data = parse_image_with_easyocr(image)
+                if parsed_data:
+                    count = 0
+                    for item_name, price in parsed_data.items():
+                        matched_item = None
+                        for our_item in st.session_state['items']:
+                            if our_item.lower() in item_name.lower() or item_name.lower() in our_item.lower():
+                                matched_item = our_item
+                                break
+                        if matched_item:
+                            st.session_state['df'].loc[matched_item, shop_select] = float(price)
+                            count += 1
+                    st.success(f"Успешно сохранено {count} предметов в {shop_select}!")
+                else:
+                    st.warning("Не удалось распознать цены.")
 
-    if pasted_base64:
-        try:
-            image_bytes = base64.b64decode(pasted_base64)
-            image = Image.open(io.BytesIO(image_bytes))
-            st.success("✅ Изображение успешно вставлено!")
-            st.image(image, caption="Вставленный скриншот", width=500)
-            
-            if st.button("🚀 Распознать и сохранить", type="primary"):
-                with st.spinner("EasyOCR читает цены..."):
-                    parsed_data = parse_image_with_easyocr(image)
-                    if parsed_data:
-                        count = 0
-                        for item_name, price in parsed_data.items():
-                            matched_item = None
-                            for our_item in st.session_state['items']:
-                                if our_item.lower() in item_name.lower() or item_name.lower() in our_item.lower():
-                                    matched_item = our_item
-                                    break
-                            if matched_item:
-                                st.session_state['df'].loc[matched_item, shop_select] = float(price)
-                                count += 1
-                        st.success(f"Успешно сохранено {count} предметов в {shop_select}!")
-                    else:
-                        st.warning("Не удалось распознать цены.")
-        except Exception as e:
-            st.error(f"Ошибка при обработке картинки: {e}")
-
+# ============================================================
+# ВКЛАДКА 2: АНАЛИЗ (без изменений)
+# ============================================================
 with tab_analysis:
     st.header("📈 Анализ выгоды")
     df = st.session_state['df']
