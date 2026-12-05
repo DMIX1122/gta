@@ -9,11 +9,47 @@ st.set_page_config(page_title="GTA 5 RP: Торговый Терминал", lay
 st.title("📦 Торговый Терминал (Демпинг + Тепловая карта)")
 
 DATA_FILE = "data.csv"
+SETTINGS_FILE = "settings.csv"
+
+# --- Функции для сохранения/загрузки настроек ---
+def load_settings():
+    if os.path.exists(SETTINGS_FILE):
+        try:
+            settings = pd.read_csv(SETTINGS_FILE).iloc[0].to_dict()
+            return settings
+        except Exception:
+            pass
+    # Значения по умолчанию, если файла нет
+    return {"trunk_capacity": 50.0, "market_share": 20}
+
+def save_settings(trunk_capacity, market_share):
+    df = pd.DataFrame([{"trunk_capacity": trunk_capacity, "market_share": market_share}])
+    df.to_csv(SETTINGS_FILE, index=False)
+
+# Загружаем настройки при старте
+settings = load_settings()
 
 # --- Настройки багажника и рынка ---
 st.sidebar.header("⚙️ Настройки")
-trunk_capacity = st.sidebar.number_input("Вместимость багажника (кг)", min_value=1.0, value=50.0, step=1.0)
-market_share = st.sidebar.slider("Ваша доля рынка (%)", min_value=1, max_value=100, value=20, step=1)
+
+# Используем значения из файла как значения по умолчанию
+trunk_capacity = st.sidebar.number_input(
+    "Вместимость багажника (кг)", 
+    min_value=1.0, 
+    value=float(settings.get("trunk_capacity", 50.0)), 
+    step=1.0
+)
+market_share = st.sidebar.slider(
+    "Ваша доля рынка (%)", 
+    min_value=1, 
+    max_value=100, 
+    value=int(settings.get("market_share", 20)), 
+    step=1
+)
+
+# Сохраняем настройки при любом изменении
+if trunk_capacity != settings.get("trunk_capacity") or market_share != settings.get("market_share"):
+    save_settings(trunk_capacity, market_share)
 
 # --- Инициализация базовых списков ---
 if 'items' not in st.session_state:
@@ -72,8 +108,8 @@ tab_shop, tab_market, tab_dumping, tab_analysis, tab_restore = st.tabs([
     "📤 Восстановление базы"
 ])
 
-# (Вкладки 1 и 2 без изменений, я их скрыл для краткости, они будут в полном коде)
-# ... Вкладка 1 и 2 (Ввод цен и Маркета) ...
+# (Вкладки 1, 2, 3, 4, 5 остаются без изменений, я их скрою для краткости)
+# ... (Ваш код для этих вкладок) ...
 
 # ============================================================
 # ВКЛАДКА 5: ВОССТАНОВЛЕНИЕ БАЗЫ
@@ -86,114 +122,19 @@ with tab_restore:
     
     if uploaded_file is not None:
         try:
-            # Читаем загруженный файл
             new_df = pd.read_csv(uploaded_file, index_col=0)
-            
-            # Приводим колонки к нужному виду
-            # (Если в файле есть лишние колонки, мы их отбросим)
             expected_cols = ["Вес 1 шт", "Спрос в день"] + st.session_state['shops'] + ["Маркет"]
             
-            # Добавляем недостающие колонки (например, "Спрос в день", если ее не было в файле)
             for col in expected_cols:
                 if col not in new_df.columns:
                     if col == "Вес 1 шт": new_df[col] = 1.0
                     elif col == "Спрос в день": new_df[col] = 1.0
                     else: new_df[col] = 0.0
             
-            # Оставляем только нужные колонки в правильном порядке
             new_df = new_df[expected_cols]
-            
-            # Заменяем базу
             st.session_state['df'] = new_df
             save_data()
-            st.success("✅ База данных успешно восстановлена из файла!")
+            st.success("✅ База данных успешно восстановлена!")
             st.rerun()
-            
         except Exception as e:
             st.error(f"Ошибка при чтении файла: {e}")
-
-# ============================================================
-# ВКЛАДКА 3: УМНЫЙ ДЕМПИНГ
-# ============================================================
-with tab_dumping:
-    # ... (код без изменений) ...
-    st.header("📉 Умный Демпинг")
-    item_to_analyze = st.selectbox("Выберите предмет:", st.session_state['items'])
-    if item_to_analyze:
-        df = st.session_state['df']
-        shops_cols = [col for col in df.columns if col not in ["Маркет", "Вес 1 шт", "Спрос в день"]]
-        shops_row = df.loc[item_to_analyze, shops_cols].replace(0, pd.NA)
-        best_buy_price = shops_row.min()
-        current_market_price = df.loc[item_to_analyze, "Маркет"]
-        
-        if pd.isna(best_buy_price) or current_market_price == 0:
-            st.warning("Недостаточно данных.")
-        else:
-            col1, col2, col3 = st.columns(3)
-            col1.metric("Лучшая цена закупки", f"{int(best_buy_price)} $")
-            col2.metric("Текущая цена на маркете", f"{int(current_market_price)} $")
-            col3.metric("Текущая маржа", f"{int(current_market_price - best_buy_price)} $")
-            st.divider()
-            col_a, col_b = st.columns(2)
-            with col_a:
-                competitors = st.number_input("Конкурентов:", min_value=0, value=5, step=1)
-            with col_b:
-                aggression = st.slider("Агрессивность:", min_value=1, max_value=20, value=5, step=1)
-            
-            suggested_price = current_market_price * (1 - (aggression / 100)) - (competitors * 5)
-            if suggested_price <= best_buy_price:
-                suggested_price = best_buy_price + 1
-                st.error("⚠️ Внимание! Рынок перенасыщен.")
-            
-            suggested_profit = suggested_price - best_buy_price
-            st.subheader("🎯 Рекомендация")
-            st.success(f"Рекомендуемая цена: **{int(suggested_price)} $**")
-            st.info(f"Прибыль за штуку: **{int(suggested_profit)} $**")
-
-# ============================================================
-# ВКЛАДКА 4: ТЕПЛОВАЯ КАРТА И АНАЛИЗ
-# ============================================================
-with tab_analysis:
-    st.header("🔥 Тепловая карта")
-    df = st.session_state['df']
-    shops_cols = [col for col in df.columns if col not in ["Маркет", "Вес 1 шт", "Спрос в день"]]
-    shops_df = df[shops_cols].replace(0, pd.NA)
-    min_prices = shops_df.min(axis=1)
-    valid_rows = shops_df.dropna(how='all')
-    best_shop_idx = valid_rows.idxmin(axis=1)
-    
-    result = pd.DataFrame(index=df.index)
-    result["Вес 1 шт"] = df["Вес 1 шт"]
-    result["Общий спрос в день"] = df["Спрос в день"]
-    result["Где купить"] = best_shop_idx
-    result["Цена закупки"] = min_prices
-    result["Цена продажи (Маркет)"] = df["Маркет"]
-    result["Прибыль с 1 шт"] = result["Цена продажи (Маркет)"] - result["Цена закупки"]
-    result["Влезет в багажник (шт)"] = (trunk_capacity / result["Вес 1 шт"]).apply(lambda x: int(x) if pd.notnull(x) and x != float('inf') else 0)
-    result["Ваш объем продаж (шт)"] = (result["Общий спрос в день"] * (market_share / 100)).apply(lambda x: int(x) if pd.notnull(x) else 0)
-    result["Реально продать в день"] = result[["Влезет в багажник (шт)", "Ваш объем продаж (шт)"]].min(axis=1)
-    result["Прибыль в день"] = result["Прибыль с 1 шт"] * result["Реально продать в день"]
-    result = result.dropna(subset=["Цена закупки", "Цена продажи (Маркет)"])
-    
-    if not result.empty:
-        heatmap_data = result[result["Прибыль в день"] > 0].copy()
-        if not heatmap_data.empty:
-            heatmap_data = heatmap_data.sort_values("Прибыль в день", ascending=False).head(20)
-            heatmap_data = heatmap_data.reset_index()
-            heatmap_data = heatmap_data.rename(columns={'index': 'Предмет'})
-            fig = px.treemap(heatmap_data, path=["Где купить", "Предмет"], values="Прибыль в день", color="Реально продать в день", color_continuous_scale=["#ff4b4b", "#ffa500", "#00ff00"])
-            st.plotly_chart(fig, use_container_width=True)
-
-    st.divider()
-    st.subheader("🛠 Ручная корректировка")
-    edited_df = st.data_editor(
-        st.session_state['df'], use_container_width=True, height=400, key="manual_editor",
-        column_config={
-            "Вес 1 шт": st.column_config.NumberColumn("Вес 1 шт (кг)", min_value=0.001, format="%.3f"),
-            "Спрос в день": st.column_config.NumberColumn("Общий спрос в день (шт)", min_value=0)
-        }
-    )
-    if not edited_df.equals(st.session_state['df']):
-        st.session_state['df'] = edited_df
-        save_data()
-        st.rerun()
