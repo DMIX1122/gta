@@ -71,7 +71,9 @@ tab_shop, tab_market, tab_dumping, tab_analysis = st.tabs([
     "🔥 Тепловая карта и Анализ"
 ])
 
-# (Вкладки 1 и 2 остаются без изменений, я их скрою для краткости)
+# ============================================================
+# ВКЛАДКА 1: ВВОД ЦЕН МАГАЗИНОВ
+# ============================================================
 with tab_shop:
     st.header("Ввод цен магазинов")
     shop_select = st.selectbox("Выберите магазин:", st.session_state['shops'], key="text_shop")
@@ -95,6 +97,9 @@ with tab_shop:
             if count > 0:
                 save_data(); st.success(f"Загружено {count} предметов в {shop_select}!"); st.rerun()
 
+# ============================================================
+# ВКЛАДКА 2: ВВОД ЦЕН МАРКЕТА
+# ============================================================
 with tab_market:
     st.header("Ввод цен Маркета")
     market_data = st.text_area("Вставьте текст 'Название, Цена'", height=200, key="market_text")
@@ -127,7 +132,6 @@ with tab_dumping:
     
     if item_to_analyze:
         df = st.session_state['df']
-        # Находим минимальную цену закупки. Используем min(axis=1), который игнорирует NaN
         shops_cols = [col for col in df.columns if col not in ["Маркет", "Вес 1 шт", "Спрос в день"]]
         shops_row = df.loc[item_to_analyze, shops_cols].replace(0, pd.NA)
         
@@ -172,16 +176,10 @@ with tab_analysis:
     df = st.session_state['df']
     shops_cols = [col for col in df.columns if col not in ["Маркет", "Вес 1 шт", "Спрос в день"]]
     
-    # --- ИСПРАВЛЕНИЕ ОШИБКИ ЗДЕСЬ ---
     shops_df = df[shops_cols].replace(0, pd.NA)
-    
-    # Считаем минимум, игнорируя пустые строки
     min_prices = shops_df.min(axis=1)
-    
-    # Ищем лучший магазин только для тех строк, где есть хотя бы одна цена
     valid_rows = shops_df.dropna(how='all')
     best_shop_idx = valid_rows.idxmin(axis=1)
-    # ---------------------------------
     
     result = pd.DataFrame(index=df.index)
     result["Вес 1 шт"] = df["Вес 1 шт"]
@@ -195,26 +193,29 @@ with tab_analysis:
     result["Реально продать в день"] = result[["Влезет в багажник (шт)", "Ваш объем продаж (шт)"]].min(axis=1)
     result["Прибыль в день"] = result["Прибыль с 1 шт"] * result["Реально продать в день"]
     
-    # Отбрасываем строки, где нет данных для закупки или продажи
     result = result.dropna(subset=["Цена закупки", "Цена продажи (Маркет)"])
     
     if result.empty:
         st.warning("Нет данных для построения карты.")
     else:
-        # Оставляем только прибыльные позиции
         heatmap_data = result[result["Прибыль в день"] > 0].copy()
         
         if not heatmap_data.empty:
             heatmap_data = heatmap_data.sort_values("Прибыль в день", ascending=False).head(20)
             
+            # --- ИСПРАВЛЕНИЕ ДЛЯ ГРАФИКА ---
+            # Сбрасываем индекс, чтобы названия предметов стали обычным столбцом
+            heatmap_data = heatmap_data.reset_index()
+            heatmap_data = heatmap_data.rename(columns={'index': 'Предмет'})
+
             fig = px.treemap(
                 heatmap_data, 
-                path=["Где купить", "index"],
+                path=["Где купить", "Предмет"], # Теперь используем реальные названия столбцов
                 values="Прибыль в день",
                 color="Реально продать в день",
                 color_continuous_scale=["#ff4b4b", "#ffa500", "#00ff00"],
                 title="Тепловая карта: Топ-20 прибыльных позиций",
-                labels={"index": "Предмет", "Где купить": "Магазин", "Реально продать в день": "Продаж в день"}
+                labels={"Предмет": "Предмет", "Где купить": "Магазин", "Реально продать в день": "Продаж в день"}
             )
             fig.update_layout(margin=dict(t=50, l=25, r=25, b=25))
             st.plotly_chart(fig, use_container_width=True)
