@@ -360,7 +360,7 @@ with tab_analysis:
         st.warning("Нет прибыльных позиций.")
 
 # ==========================================
-# ВКЛАДКА 3: КОРЗИНА И РЕЙС (УЛУЧШЕННЫЙ ПЛАНИРОВЩИК)
+# ВКЛАДКА 3: КОРЗИНА И РЕЙС (ИСПРАВЛЕННЫЙ ПЛАНИРОВЩИК)
 # ==========================================
 with tab_cart:
     st.header("Сборка рейса")
@@ -425,28 +425,33 @@ with tab_cart:
         st.markdown('<div class="cart-container">', unsafe_allow_html=True)
         st.subheader("🛒 Ваш багажник")
         
-        # --- Авто-сборка с расчетом рейсов ---
-        if st.button("🤖 Авто-сборка лучших рейсов"):
+        # --- АВТО-СБОРКА С УЧЕТОМ ДНЕВНОГО СПРОСА ---
+        if st.button("🤖 Авто-сборка (по дневному спросу)"):
             st.session_state['cart'] = {}
             remaining_budget = budget
             
-            # Проходим по товарам от самого прибыльного к менее прибыльному
-            for index, row in result.sort_values("Прибыль в день", ascending=False).iterrows():
+            # Сортируем по прибыли в день (от лучших к худшим)
+            sorted_result = result.sort_values("Прибыль в день", ascending=False)
+            
+            for index, row in sorted_result.iterrows():
                 if remaining_budget <= 0:
                     break
                     
                 item_buy_price = row["Цена закупки"]
-                if item_buy_price <= 0:
+                daily_demand = int(row["Реально продать в день"])
+                
+                if item_buy_price <= 0 or daily_demand <= 0:
                     continue
                 
-                # Сколько всего можем купить на оставшийся бюджет
+                # СКОЛЬКО КУПИТЬ: минимум из дневного спроса и того, что позволяет бюджет
                 max_by_budget = int(remaining_budget // item_buy_price)
+                qty_to_buy = min(daily_demand, max_by_budget)
                 
-                if max_by_budget > 0:
-                    st.session_state['cart'][index] = max_by_budget
-                    remaining_budget -= max_by_budget * item_buy_price
+                if qty_to_buy > 0:
+                    st.session_state['cart'][index] = qty_to_buy
+                    remaining_budget -= qty_to_buy * item_buy_price
                     
-            st.success(f"План закупок составлен! Остаток бюджета: {int(remaining_budget)} $")
+            st.success(f"План составлен! Остаток: {int(remaining_budget)} $")
             st.rerun()
             
         st.markdown("---")
@@ -455,9 +460,6 @@ with tab_cart:
             total_weight = 0
             total_profit = 0
             total_cost = 0
-            
-            # Считаем количество рейсов, если багажник переполнен
-            # (Упрощенно: считаем общий вес и делим на вместимость)
             
             for item, qty in list(st.session_state['cart'].items()):
                 if 'result' in locals() and item in result.index:
@@ -504,17 +506,18 @@ with tab_cart:
                     st.caption(f"{weight:.2f} кг | +{profit:.0f} $")
                     st.markdown("---")
             
-            st.subheader("Итого (все рейсы):")
-            st.markdown(f"**Общий вес:** {total_weight:.2f} кг")
+            st.subheader("Итого:")
+            st.markdown(f"**Вес:** {total_weight:.2f} / {trunk_capacity} кг")
             st.markdown(f"**Затраты:** {int(total_cost)} / {budget} $")
-            st.markdown(f"**Общая прибыль:** {int(total_profit)} $")
+            st.markdown(f"**Прибыль:** {int(total_profit)} $")
             
-            # Расчет количества рейсов
-            trips_needed = total_weight / trunk_capacity
-            st.markdown(f"**Потребуется рейсов:** {trips_needed:.1f}")
+            load_percent = min(total_weight / trunk_capacity, 1.0)
+            st.progress(load_percent)
             
+            if total_weight > trunk_capacity:
+                st.warning("⚠️ Багажник переполнен! Потребуется несколько рейсов.")
             if total_cost > budget:
-                st.error("⚠️ Вы превысили бюджет!")
+                st.error("⚠️ Недостаточно бюджета!")
             
             if st.button("🗑️ Очистить корзину"):
                 st.session_state['cart'] = {}
