@@ -3,10 +3,9 @@ import pandas as pd
 import re
 import os
 import plotly.express as px
-import io
 
 st.set_page_config(page_title="GTA 5 RP: Торговый Терминал", layout="wide")
-st.title("📦 Торговый Терминал (Демпинг + Тепловая карта)")
+st.title("📦 Торговый Терминал")
 
 DATA_FILE = "data.csv"
 SETTINGS_FILE = "settings.csv"
@@ -203,10 +202,10 @@ with tab_dumping:
             st.info(f"Прибыль за штуку: **{int(suggested_profit)} $**")
 
 # ============================================================
-# ВКЛАДКА 4: ТЕПЛОВАЯ КАРТА И АНАЛИЗ (УЛУЧШЕННАЯ)
+# ВКЛАДКА 4: ТЕПЛОВАЯ КАРТА И АНАЛИЗ (ИНТЕРАКТИВНЫЙ ГРАФИК)
 # ============================================================
 with tab_analysis:
-    st.header("🔥 Тепловая карта и Анализ")
+    st.header("🔥 Анализ прибыльности")
     
     df = st.session_state['df']
     shops_cols = [col for col in df.columns if col not in ["Маркет", "Вес 1 шт", "Спрос в день"]]
@@ -233,57 +232,55 @@ with tab_analysis:
     if result.empty:
         st.warning("Нет данных для анализа.")
     else:
-        # 1. Оставляем только прибыльные позиции
-        heatmap_data = result[result["Прибыль в день"] > 0].copy()
+        # Фильтруем только прибыльные позиции
+        plot_data = result[result["Прибыль в день"] > 0].copy()
         
-        if not heatmap_data.empty:
-            # 2. Сортируем и берем Топ-15 (чтобы не было мусора)
-            heatmap_data = heatmap_data.sort_values("Прибыль в день", ascending=False).head(15)
+        if not plot_data.empty:
+            # Подготавливаем данные для графика
+            plot_data = plot_data.reset_index().rename(columns={'index': 'Предмет'})
             
-            # 3. Сбрасываем индекс
-            heatmap_data = heatmap_data.reset_index().rename(columns={'index': 'Предмет'})
-            
-            # 4. Создаем Treemap
-            fig = px.treemap(
-                heatmap_data, 
-                path=["Где купить", "Предмет"], # Иерархия
-                values="Прибыль в день",
+            # Создаем интерактивный график (Scatter Plot)
+            fig = px.scatter(
+                plot_data,
+                x="Прибыль с 1 шт",
+                y="Реально продать в день",
+                size="Прибыль в день",
                 color="Реально продать в день",
-                color_continuous_scale=[
-                    [0.0, "#ff4b4b"],   # Красный (мало продаж)
-                    [0.5, "#ffa500"],   # Оранжевый (средне)
-                    [1.0, "#00ff00"]    # Зеленый (много продаж)
-                ],
-                custom_data=["Цена закупки", "Цена продажи (Маркет)", "Прибыль с 1 шт"], # Доп данные при наведении
+                hover_name="Предмет",
+                hover_data=["Где купить", "Цена закупки", "Цена продажи (Маркет)", "Вес 1 шт"],
+                color_continuous_scale=["#ff4b4b", "#ffa500", "#00ff00"],
                 labels={
-                    "Где купить": "Магазин", 
-                    "Предмет": "Товар", 
-                    "Реально продать в день": "Продаж в день",
+                    "Прибыль с 1 шт": "Маржа с 1 шт ($)",
+                    "Реально продать в день": "Объем продаж в день (шт)",
                     "Прибыль в день": "Прибыль в день ($)",
+                    "Где купить": "Магазин",
                     "Цена закупки": "Закупка",
                     "Цена продажи (Маркет)": "Продажа",
-                    "Прибыль с 1 шт": "Маржа"
-                }
+                    "Вес 1 шт": "Вес (кг)"
+                },
+                title="Карта прибыльности: Маржа vs Объем"
             )
             
-            # 5. Настройка внешнего вида
-            fig.update_traces(
-                textinfo="label+value",
-                textfont=dict(size=16, color="white"),
-                marker=dict(line=dict(width=1, color="#222"))
-            )
-            
+            # Настраиваем внешний вид
             fig.update_layout(
-                margin=dict(t=40, l=10, r=10, b=10),
-                height=600, 
-                coloraxis_colorbar=dict(title="Спрос (шт)")
+                height=600,
+                plot_bgcolor="#111",
+                paper_bgcolor="#111",
+                font=dict(color="white"),
+                xaxis=dict(gridcolor="#333"),
+                yaxis=dict(gridcolor="#333"),
+                coloraxis_colorbar=dict(title="Продаж (шт)")
             )
             
+            fig.update_traces(
+                marker=dict(line=dict(width=1, color="white"), opacity=0.8)
+            )
+
             st.plotly_chart(fig, use_container_width=True)
             
-            st.info("💡 **Как читать карту:** Размер квадрата = сколько вы заработаете за день. Цвет = скорость продажи (зеленый = спрос высокий, красный = товар продается медленно).")
+            st.info("💡 **Как читать:** По горизонтали — маржа с 1 шт, по вертикали — сколько штук вы продадите за день. Размер круга = ваша итоговая прибыль за день. Идеал — правый верхний угол.")
         else:
-            st.warning("Все текущие позиции убыточны или имеют нулевой спрос.")
+            st.warning("Все текущие позиции убыточны.")
 
     st.divider()
     st.subheader("📊 Детальная таблица (Топ позиций)")
