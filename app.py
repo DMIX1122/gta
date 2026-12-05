@@ -4,6 +4,9 @@ import os
 import plotly.express as px
 import io
 
+# Импорт компонента слайдера из st-mui
+from st_mui import slider as mui_slider
+
 # ==========================================
 # НАСТРОЙКА ДИЗАЙНА (CSS) - ВАШ ОРИГИНАЛЬНЫЙ СТИЛЬ
 # ==========================================
@@ -170,7 +173,22 @@ settings = load_settings()
 with st.sidebar:
     st.markdown("### ⚙️ Параметры")
     trunk_capacity = st.number_input("Вместимость багажника (кг)", min_value=1.0, value=float(settings.get("trunk_capacity", 50.0)), step=1.0)
-    market_share = st.slider("Ваша доля рынка (%)", min_value=1, max_value=100, value=int(settings.get("market_share", 20)), step=1)
+    
+    # --- ЗАМЕНА СЛАЙДЕРА НА MUI (плавный) ---
+    # st-mui slider принимает value как кортеж, даже если это одно значение
+    current_share = int(settings.get("market_share", 20))
+    market_share_result = mui_slider(
+        "Ваша доля рынка (%)",
+        value=(current_share,), # Передаем как кортеж из одного элемента
+        min_value=1,
+        max_value=100,
+        step=1,
+        key="market_slider_mui"
+    )
+    # Извлекаем значение из результата (если он вернул кортеж)
+    market_share = market_share_result[0] if isinstance(market_share_result, (tuple, list)) else market_share_result
+    # ----------------------------------------
+    
     budget = st.number_input("Ваш бюджет на закупку ($)", min_value=0, value=int(settings.get("budget", 50000)), step=1000)
     st.info("Настройки сохраняются автоматически.")
 
@@ -512,7 +530,6 @@ with tab_cart:
                         trip_cost += item["total_cost"]
                         trip_profit += profit
                         
-                        # --- ДОБАВЛЕНА ИНФОРМАЦИЯ О МАГАЗИНЕ ---
                         st.markdown(f"**{item['name']}** — {item['qty']} шт.")
                         st.caption(f"КУПИТЬ В: {item['shop']} | Вес: {item['total_weight']:.2f} кг | Закупка: {int(item['total_cost'])} $ | Прибыль: +{int(profit)} $")
                         st.markdown("---")
