@@ -45,7 +45,7 @@ def load_data():
             df = pd.DataFrame(0.0, index=st.session_state['items'], columns=expected_columns)
     else:
         df = pd.DataFrame(0.0, index=st.session_state['items'], columns=expected_columns)
-        # Заполняем базовые веса (для примера)
+        # Заполняем базовые веса
         weights = {"Бинт медицинский": 0.02, "Пиво Ribwasser": 0.5, "Dragy": 0.38, "Гитара": 5.0, "Кошелек": 0.3}
         for item, weight in weights.items():
             if item in df.index: df.loc[item, "Вес 1 шт"] = weight
@@ -122,15 +122,16 @@ with tab_market:
 # ============================================================
 with tab_dumping:
     st.header("📉 Умный Демпинг (Алгоритм обхода конкурентов)")
-    st.write("Этот инструмент помогает выставить цену на маркете так, чтобы быть первым в списке, но при этом сохранить максимальную маржу.")
     
-    # Выбираем предмет для анализа
     item_to_analyze = st.selectbox("Выберите предмет для выставления на маркет:", st.session_state['items'])
     
     if item_to_analyze:
         df = st.session_state['df']
-        # Получаем цены
-        best_buy_price = df.loc[item_to_analyze, st.session_state['shops']].replace(0, pd.NA).min()
+        # Находим минимальную цену закупки. Используем min(axis=1), который игнорирует NaN
+        shops_cols = [col for col in df.columns if col not in ["Маркет", "Вес 1 шт", "Спрос в день"]]
+        shops_row = df.loc[item_to_analyze, shops_cols].replace(0, pd.NA)
+        
+        best_buy_price = shops_row.min()
         current_market_price = df.loc[item_to_analyze, "Маркет"]
         
         if pd.isna(best_buy_price) or current_market_price == 0:
@@ -143,46 +144,44 @@ with tab_dumping:
             
             st.divider()
             
-            # Настройки демпинга
             st.subheader("Настройки вашей стратегии")
             col_a, col_b = st.columns(2)
             with col_a:
                 competitors = st.number_input("Сколько конкурентов сейчас продают этот товар?", min_value=0, value=5, step=1)
             with col_b:
-                aggression = st.slider("Агрессивность демпинга (насколько сильно снизить цену)", min_value=1, max_value=20, value=5, step=1, help="Чем выше, тем быстрее вы продадите, но тем меньше заработаете.")
-            
-            # Расчет рекомендуемой цены
-            # Чем больше конкурентов, тем ниже нужно падать.
-            # Формула: (Маркет - (Маркет * агрессия / 100)) - (конкуренты * 10)
-            # Это примерная эвристика.
+                aggression = st.slider("Агрессивность демпинга", min_value=1, max_value=20, value=5, step=1)
             
             suggested_price = current_market_price * (1 - (aggression / 100)) - (competitors * 5)
             
-            # Нельзя упасть ниже цены закупки
             if suggested_price <= best_buy_price:
                 suggested_price = best_buy_price + 1
-                st.error("⚠️ Внимание! Рынок перенасыщен. Снижение цены до конкурентов сделает торговлю убыточной. Рекомендуется подождать или продавать этот товар медленно.")
+                st.error("⚠️ Внимание! Рынок перенасыщен. Снижение цены до конкурентов сделает торговлю убыточной.")
             
             suggested_profit = suggested_price - best_buy_price
             
             st.subheader("🎯 Рекомендация")
             st.success(f"Рекомендуемая цена: **{int(suggested_price)} $**")
-            st.info(f"При этой цене ваша прибыль за штуку составит **{int(suggested_profit)} $**. Вы обгоните {competitors} конкурентов в списке, при этом не уйдете в минус.")
+            st.info(f"При этой цене ваша прибыль за штуку составит **{int(suggested_profit)} $**.")
 
 # ============================================================
 # ВКЛАДКА 4: ТЕПЛОВАЯ КАРТА И АНАЛИЗ
 # ============================================================
 with tab_analysis:
     st.header("🔥 Тепловая карта спроса и прибыли")
-    st.write("Зеленые квадраты — товары, которые принесут вам максимум прибыли за рейс. Красные — убыточные или те, что вы не сможете продать.")
     
     df = st.session_state['df']
     shops_cols = [col for col in df.columns if col not in ["Маркет", "Вес 1 шт", "Спрос в день"]]
     
-    # Расчеты (как в предыдущем коде)
+    # --- ИСПРАВЛЕНИЕ ОШИБКИ ЗДЕСЬ ---
     shops_df = df[shops_cols].replace(0, pd.NA)
+    
+    # Считаем минимум, игнорируя пустые строки
     min_prices = shops_df.min(axis=1)
-    best_shop_idx = shops_df.idxmin(axis=1)
+    
+    # Ищем лучший магазин только для тех строк, где есть хотя бы одна цена
+    valid_rows = shops_df.dropna(how='all')
+    best_shop_idx = valid_rows.idxmin(axis=1)
+    # ---------------------------------
     
     result = pd.DataFrame(index=df.index)
     result["Вес 1 шт"] = df["Вес 1 шт"]
@@ -195,48 +194,42 @@ with tab_analysis:
     result["Ваш объем продаж (шт)"] = (result["Общий спрос в день"] * (market_share / 100)).apply(lambda x: int(x) if pd.notnull(x) else 0)
     result["Реально продать в день"] = result[["Влезет в багажник (шт)", "Ваш объем продаж (шт)"]].min(axis=1)
     result["Прибыль в день"] = result["Прибыль с 1 шт"] * result["Реально продать в день"]
+    
+    # Отбрасываем строки, где нет данных для закупки или продажи
     result = result.dropna(subset=["Цена закупки", "Цена продажи (Маркет)"])
     
     if result.empty:
         st.warning("Нет данных для построения карты.")
     else:
-        # Оставляем только прибыльные позиции для карты
+        # Оставляем только прибыльные позиции
         heatmap_data = result[result["Прибыль в день"] > 0].copy()
         
         if not heatmap_data.empty:
-            # Сортируем по прибыли и берем топ-20 для наглядности
             heatmap_data = heatmap_data.sort_values("Прибыль в день", ascending=False).head(20)
             
-            # Строим интерактивную тепловую карту через Plotly
             fig = px.treemap(
                 heatmap_data, 
-                path=["Где купить", "index"], # Иерархия: Магазин -> Предмет
-                values="Прибыль в день",     # Размер квадрата
-                color="Реально продать в день", # Цвет квадрата (чем больше спрос, тем зеленее)
-                color_continuous_scale=["#ff4b4b", "#ffa500", "#00ff00"], # Красный -> Оранжевый -> Зеленый
+                path=["Где купить", "index"],
+                values="Прибыль в день",
+                color="Реально продать в день",
+                color_continuous_scale=["#ff4b4b", "#ffa500", "#00ff00"],
                 title="Тепловая карта: Топ-20 прибыльных позиций",
-                labels={"index": "Предмет", "Где купить": "Магазин", "Реально продать в день": "Продаж в день"},
-                hover_data=["Прибыль с 1 шт", "Цена закупки", "Цена продажи (Маркет)"]
+                labels={"index": "Предмет", "Где купить": "Магазин", "Реально продать в день": "Продаж в день"}
             )
             fig.update_layout(margin=dict(t=50, l=25, r=25, b=25))
-            
             st.plotly_chart(fig, use_container_width=True)
-            st.info("💡 Чем больше квадрат — тем больше денег вы заработаете за день. Чем зеленее цвет — тем быстрее вы сможете продать этот товар (высокий спрос).")
         else:
-            st.warning("Все текущие позиции убыточны или имеют нулевой спрос.")
+            st.warning("Все текущие позиции убыточны.")
 
     st.divider()
-    # Таблица (как была)
-    st.subheader("📊 Детальная таблица (Топ позиций)")
+    st.subheader("📊 Детальная таблица")
     if not result.empty:
         result = result.sort_values("Прибыль в день", ascending=False)
         result = result[result["Прибыль в день"] > 0]
-        
         display_cols = ["Где купить", "Цена закупки", "Цена продажи (Маркет)", "Вес 1 шт", "Общий спрос в день", "Реально продать в день", "Прибыль в день"]
         st.dataframe(result[display_cols].style.format(precision=1), use_container_width=True)
 
     st.divider()
-    # Ручная корректировка
     st.subheader("🛠 Ручная корректировка (Веса и Спрос)")
     edited_df = st.data_editor(
         st.session_state['df'], 
