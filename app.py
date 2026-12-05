@@ -5,13 +5,13 @@ import plotly.express as px
 import io
 
 # ==========================================
-# НАСТРОЙКА ДИЗАЙНА (CSS) - NEON MAJESTIC V12
+# НАСТРОЙКА ДИЗАЙНА (CSS) - NEON MAJESTIC V13
 # ==========================================
 st.set_page_config(page_title="Majestic: Торговый Терминал", layout="wide")
 
 st.markdown("""
 <style>
-    /* Основной фон - темный с легким неоновым фиолетовым градиентом */
+    /* Основной фон - темный с легким неоновым градиентом */
     .stApp {
         background: radial-gradient(circle at top right, #1A001A 0%, #050505 100%);
         color: #E0E0E0;
@@ -23,73 +23,62 @@ st.markdown("""
         font-family: 'Arial Black', Impact, sans-serif;
         text-transform: uppercase;
         letter-spacing: 1px;
-        text-shadow: 0 0 10px rgba(255, 0, 85, 0.5); /* Малиновое свечение */
+        text-shadow: 0 0 10px rgba(255, 0, 85, 0.5);
         margin-bottom: 20px;
     }
-    h1 {
-        font-size: 2.8rem;
-        border-bottom: 1px solid #333;
-        padding-bottom: 15px;
-    }
     
-    /* Вкладки - строгие, но с неоновым акцентом */
+    /* Вкладки */
     .stTabs [data-baseweb="tab-list"] {
-        gap: 0px;
+        gap: 15px;
         background-color: transparent;
-        border-bottom: 1px solid #333;
+        border-bottom: 2px solid #333;
     }
     .stTabs [data-baseweb="tab"] {
-        height: 60px;
+        height: 50px;
         background-color: transparent;
         color: #888;
         font-weight: 900;
-        font-size: 15px;
+        font-size: 16px;
         text-transform: uppercase;
-        padding: 0 30px;
-        border-bottom: 3px solid transparent;
-        transition: 0.3s;
+        padding: 0 20px;
     }
     .stTabs [aria-selected="true"] {
-        color: #FFFFFF;
-        border-bottom: 3px solid #FF0055; /* Неоновый малиновый */
+        color: #FF0055;
+        border-bottom: 3px solid #FF0055;
         text-shadow: 0 0 15px #FF0055;
     }
     
-    /* Метрики (карточки с цифрами) - неоновый зеленый и малиновый */
+    /* Метрики */
     [data-testid="stMetric"] {
         background: linear-gradient(135deg, #1A0B1A 0%, #0A0A0A 100%);
-        border-radius: 0px;
+        border-radius: 10px;
         padding: 20px;
-        border-left: 4px solid #00FFAA; /* Неоновый зеленый */
-        border-top: 1px solid #222;
-        border-right: 1px solid #222;
-        border-bottom: 1px solid #222;
-        box-shadow: 0 0 15px rgba(0, 255, 170, 0.1);
+        border: 1px solid #333;
+        border-left: 4px solid #00FFAA;
+        box-shadow: 0 0 15px rgba(0, 255, 170, 0.2);
     }
     [data-testid="stMetricValue"] {
         color: #00FFAA;
-        font-size: 34px;
+        font-size: 32px;
         font-weight: 900;
         text-shadow: 0 0 10px rgba(0, 255, 170, 0.3);
     }
     [data-testid="stMetricLabel"] {
         color: #888;
-        font-size: 13px;
+        font-size: 12px;
         text-transform: uppercase;
         font-weight: bold;
-        letter-spacing: 1px;
     }
     
-    /* Кнопки - градиентные с неоновой тенью */
+    /* Кнопки */
     .stButton>button {
         background: linear-gradient(90deg, #FF0055, #CC0044);
         color: #FFFFFF;
-        border-radius: 0px;
-        font-weight: 900;
+        border-radius: 5px;
+        font-weight: bold;
         text-transform: uppercase;
         border: none;
-        padding: 12px 20px;
-        transition: 0.2s;
+        transition: 0.3s;
         box-shadow: 0 0 10px rgba(255, 0, 85, 0.5);
         width: 100%;
     }
@@ -104,7 +93,7 @@ st.markdown("""
         background-color: #0A0A0A !important;
         color: #FFFFFF !important;
         border: 1px solid #333 !important;
-        border-radius: 0px !important;
+        border-radius: 5px !important;
     }
     
     /* Сайдбар */
@@ -119,36 +108,36 @@ st.markdown("""
         background-color: #00FFAA;
     }
     
-    /* Карточки товаров (Витрина) - неоновая подсветка при наведении */
+    /* Карточки товаров (Витрина) */
     .item-card {
-        background-color: #111111;
-        border: 1px solid #222;
-        border-left: 3px solid #FF0055;
+        background-color: #121824;
+        border: 1px solid #333;
+        border-radius: 10px;
         padding: 15px;
-        margin-bottom: 10px;
+        margin-bottom: 15px;
         transition: 0.2s;
+        box-shadow: 0 4px 6px rgba(0,0,0,0.3);
     }
     .item-card:hover {
-        background-color: #1A1A1A;
         border-color: #FF0055;
-        box-shadow: 0 0 20px rgba(255, 0, 85, 0.3);
+        box-shadow: 0 0 20px rgba(255, 0, 85, 0.4);
         transform: translateY(-2px);
     }
     .item-title {
         font-weight: bold;
-        font-size: 16px;
+        font-size: 18px;
         color: #FFF;
         text-transform: uppercase;
         margin-bottom: 5px;
     }
     .item-info {
         font-size: 13px;
-        color: #888;
+        color: #AAA;
         margin-bottom: 2px;
     }
     .item-profit {
-        font-size: 18px;
-        color: #00FFAA; /* Зеленая прибыль */
+        font-size: 20px;
+        color: #00FFAA;
         font-weight: bold;
         margin-top: 10px;
         text-shadow: 0 0 8px rgba(0, 255, 170, 0.4);
@@ -164,16 +153,16 @@ st.markdown("""
         margin-bottom: 10px;
         border-bottom: 2px solid #FF0055;
         padding-bottom: 5px;
-        text-shadow: 0 0 10px rgba(255, 0, 85, 0.5);
     }
     .trip-item {
-        background-color: #111;
+        background-color: #121824;
         padding: 12px;
-        margin-bottom: 5px;
+        margin-bottom: 8px;
         border-left: 3px solid #00FFAA;
+        border-radius: 0 5px 5px 0;
     }
     .trip-item-shop {
-        color: #FF0055; /* Малиновый магазин */
+        color: #FF0055;
         font-weight: bold;
         font-size: 14px;
     }
@@ -203,6 +192,7 @@ with st.sidebar:
     trunk_capacity = st.number_input("Вместимость багажника (кг)", min_value=1.0, value=float(settings.get("trunk_capacity", 50.0)), step=1.0)
     market_share = st.slider("Доля рынка (%)", min_value=1, max_value=100, value=int(settings.get("market_share", 20)), step=1)
     budget = st.number_input("Бюджет на закупку ($)", min_value=0, value=int(settings.get("budget", 50000)), step=1000)
+    st.info("Настройки сохраняются автоматически.")
 
 if (trunk_capacity != settings.get("trunk_capacity") or 
     market_share != settings.get("market_share") or 
@@ -400,6 +390,28 @@ with tab_cart:
                 """, unsafe_allow_html=True)
                 
                 if st.button(f"ДОБАВИТЬ {index}", key=f"add_{index}"):
+                    if index in st.session_state['cart']:
+                        st.session_state['cart'][index] += 1
+                    else:
+                        st.session_state['cart'][index] = 1
+                    st.rerun()
+            
+            # --- НОВЫЙ БЛОК: Другие выгодные позиции ---
+            st.divider()
+            st.subheader("ДРУГИЕ ВЫГОДНЫЕ ПОЗИЦИИ (Топ-20)")
+            
+            # Берем позиции с 11 по 20
+            other_items = result.sort_values("Прибыль в день", ascending=False).iloc[10:20]
+            
+            for index, row in other_items.iterrows():
+                st.markdown(f"""
+                <div class="item-card" style="opacity: 0.8;">
+                    <div class="item-title" style="font-size: 14px;">{index}</div>
+                    <div class="item-info">Магазин: <span style="color: #FF0055;">{row['Где купить']}</span></div>
+                    <div class="item-info">Прибыль: +{int(row['Прибыль в день'])} $/день</div>
+                </div>
+                """, unsafe_allow_html=True)
+                if st.button(f"ДОБАВИТЬ {index}", key=f"add_other_{index}"):
                     if index in st.session_state['cart']:
                         st.session_state['cart'][index] += 1
                     else:
