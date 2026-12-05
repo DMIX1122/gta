@@ -203,10 +203,11 @@ with tab_dumping:
             st.info(f"Прибыль за штуку: **{int(suggested_profit)} $**")
 
 # ============================================================
-# ВКЛАДКА 4: ТЕПЛОВАЯ КАРТА И АНАЛИЗ
+# ВКЛАДКА 4: ТЕПЛОВАЯ КАРТА И АНАЛИЗ (УЛУЧШЕННАЯ)
 # ============================================================
 with tab_analysis:
     st.header("🔥 Тепловая карта и Анализ")
+    
     df = st.session_state['df']
     shops_cols = [col for col in df.columns if col not in ["Маркет", "Вес 1 шт", "Спрос в день"]]
     
@@ -229,27 +230,71 @@ with tab_analysis:
     
     result = result.dropna(subset=["Цена закупки", "Цена продажи (Маркет)"])
     
-    if not result.empty:
+    if result.empty:
+        st.warning("Нет данных для анализа.")
+    else:
+        # 1. Оставляем только прибыльные позиции
         heatmap_data = result[result["Прибыль в день"] > 0].copy()
+        
         if not heatmap_data.empty:
-            heatmap_data = heatmap_data.sort_values("Прибыль в день", ascending=False).head(20)
-            heatmap_data = heatmap_data.reset_index()
-            heatmap_data = heatmap_data.rename(columns={'index': 'Предмет'})
+            # 2. Сортируем и берем Топ-15 (чтобы не было мусора)
+            heatmap_data = heatmap_data.sort_values("Прибыль в день", ascending=False).head(15)
             
+            # 3. Сбрасываем индекс
+            heatmap_data = heatmap_data.reset_index().rename(columns={'index': 'Предмет'})
+            
+            # 4. Создаем Treemap
             fig = px.treemap(
                 heatmap_data, 
-                path=["Где купить", "Предмет"],
+                path=["Где купить", "Предмет"], # Иерархия
                 values="Прибыль в день",
                 color="Реально продать в день",
-                color_continuous_scale=["#ff4b4b", "#ffa500", "#00ff00"],
-                title="Тепловая карта: Топ-20 прибыльных позиций"
+                color_continuous_scale=[
+                    [0.0, "#ff4b4b"],   # Красный (мало продаж)
+                    [0.5, "#ffa500"],   # Оранжевый (средне)
+                    [1.0, "#00ff00"]    # Зеленый (много продаж)
+                ],
+                custom_data=["Цена закупки", "Цена продажи (Маркет)", "Прибыль с 1 шт"], # Доп данные при наведении
+                labels={
+                    "Где купить": "Магазин", 
+                    "Предмет": "Товар", 
+                    "Реально продать в день": "Продаж в день",
+                    "Прибыль в день": "Прибыль в день ($)",
+                    "Цена закупки": "Закупка",
+                    "Цена продажи (Маркет)": "Продажа",
+                    "Прибыль с 1 шт": "Маржа"
+                }
             )
+            
+            # 5. Настройка внешнего вида
+            fig.update_traces(
+                textinfo="label+value",
+                textfont=dict(size=16, color="white"),
+                marker=dict(line=dict(width=1, color="#222"))
+            )
+            
+            fig.update_layout(
+                margin=dict(t=40, l=10, r=10, b=10),
+                height=600, 
+                coloraxis_colorbar=dict(title="Спрос (шт)")
+            )
+            
             st.plotly_chart(fig, use_container_width=True)
+            
+            st.info("💡 **Как читать карту:** Размер квадрата = сколько вы заработаете за день. Цвет = скорость продажи (зеленый = спрос высокий, красный = товар продается медленно).")
         else:
-            st.warning("Все текущие позиции убыточны.")
+            st.warning("Все текущие позиции убыточны или имеют нулевой спрос.")
 
     st.divider()
-    st.subheader("🛠 Ручная корректировка (Веса и Спрос)")
+    st.subheader("📊 Детальная таблица (Топ позиций)")
+    if not result.empty:
+        result = result.sort_values("Прибыль в день", ascending=False)
+        result = result[result["Прибыль в день"] > 0]
+        display_cols = ["Где купить", "Цена закупки", "Цена продажи (Маркет)", "Вес 1 шт", "Общий спрос в день", "Реально продать в день", "Прибыль в день"]
+        st.dataframe(result[display_cols].style.format(precision=1), use_container_width=True)
+
+    st.divider()
+    st.subheader("🛠 Ручная корректировка")
     edited_df = st.data_editor(
         st.session_state['df'], 
         use_container_width=True, 
@@ -260,7 +305,6 @@ with tab_analysis:
             "Спрос в день": st.column_config.NumberColumn("Общий спрос в день (шт)", min_value=0)
         }
     )
-    
     if not edited_df.equals(st.session_state['df']):
         st.session_state['df'] = edited_df
         save_data()
