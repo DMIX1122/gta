@@ -77,7 +77,7 @@ st.markdown("""
         border: none;
         transition: 0.3s;
         box-shadow: 0 0 10px rgba(255, 0, 60, 0.5);
-        width: 100%; /* Кнопки на всю ширину карточки */
+        width: 100%;
     }
     .stButton>button:hover {
         background: linear-gradient(90deg, #CC0030, #990020);
@@ -285,34 +285,63 @@ with tab_input:
                     save_data(); st.success(f"Загружено {count} предметов!"); st.rerun()
 
 # ==========================================
-# ВКЛАДКА 2: АНАЛИЗ РЫНКА (Подготовка данных)
+# ВКЛАДКА 2: АНАЛИЗ РЫНКА (ИСПРАВЛЕНО)
 # ==========================================
-# Готовим данные для корзины заранее
-df = st.session_state['df']
-shops_cols = [col for col in df.columns if col not in ["Маркет", "Вес 1 шт", "Спрос в день"]]
-df_numeric = df.copy()
-for col in df_numeric.columns:
-    df_numeric[col] = pd.to_numeric(df_numeric[col], errors='coerce').fillna(0)
-
-shops_df = df_numeric[shops_cols].replace(0, pd.NA)
-min_prices = shops_df.min(axis=1)
-best_shop_idx = shops_df.idxmin(axis=1)
-
-result = pd.DataFrame(index=df_numeric.index)
-result["Вес 1 шт"] = df_numeric["Вес 1 шт"]
-result["Где купить"] = best_shop_idx
-result["Цена закупки"] = min_prices
-result["Цена продажи (Маркет)"] = df_numeric["Маркет"]
-result["Прибыль с 1 шт"] = result["Цена продажи (Маркет)"] - result["Цена закупки"]
-result = result.dropna(subset=["Цена закупки", "Цена продажи (Маркет)"])
-result = result[result["Прибыль с 1 шт"] > 0]
-
 with tab_analysis:
     st.header("Анализ рынка")
-    if not result.empty:
-        st.dataframe(result.sort_values("Прибыль с 1 шт", ascending=False).head(20), use_container_width=True)
+    
+    df = st.session_state['df']
+    shops_cols = [col for col in df.columns if col not in ["Маркет", "Вес 1 шт", "Спрос в день"]]
+    
+    df_numeric = df.copy()
+    for col in df_numeric.columns:
+        df_numeric[col] = pd.to_numeric(df_numeric[col], errors='coerce').fillna(0)
+
+    shops_df = df_numeric[shops_cols].replace(0, pd.NA)
+    min_prices = shops_df.min(axis=1)
+    
+    # --- ГЛАВНОЕ ИСПРАВЛЕНИЕ: Отбрасываем пустые строки перед поиском индекса ---
+    valid_rows = shops_df.dropna(how='all')
+    if not valid_rows.empty:
+        best_shop_idx = valid_rows.idxmin(axis=1)
     else:
-        st.warning("Нет данных.")
+        best_shop_idx = pd.Series(index=shops_df.index, dtype='object')
+    # ----------------------------------------------------------------------------
+    
+    result = pd.DataFrame(index=df_numeric.index)
+    result["Вес 1 шт"] = df_numeric["Вес 1 шт"]
+    result["Общий спрос в день"] = df_numeric["Спрос в день"]
+    result["Где купить"] = best_shop_idx
+    result["Цена закупки"] = min_prices
+    result["Цена продажи (Маркет)"] = df_numeric["Маркет"]
+    result["Прибыль с 1 шт"] = result["Цена продажи (Маркет)"] - result["Цена закупки"]
+    
+    # Защита от деления на ноль
+    result["Влезет в багажник (шт)"] = (trunk_capacity / result["Вес 1 шт"].replace(0, 1)).apply(lambda x: int(x) if pd.notnull(x) and x != float('inf') else 0)
+    result["Ваш объем продаж (шт)"] = (result["Общий спрос в день"] * (market_share / 100)).apply(lambda x: int(x) if pd.notnull(x) else 0)
+    result["Реально продать в день"] = result[["Влезет в багажник (шт)", "Ваш объем продаж (шт)"]].min(axis=1)
+    result["Прибыль в день"] = result["Прибыль с 1 шт"] * result["Реально продать в день"]
+    
+    result = result.dropna(subset=["Цена закупки", "Цена продажи (Маркет)"])
+    result = result[result["Прибыль с 1 шт"] > 0]
+    result = result[result["Прибыль в день"] > 0]
+
+    if not result.empty:
+        total_profit = result["Прибыль в день"].sum()
+        total_items = result["Реально продать в день"].sum()
+        best_item = result.loc[result["Прибыль в день"].idxmax()] if not result.empty else None
+        
+        col1, col2, col3 = st.columns(3)
+        col1.metric("Потенциальная прибыль", f"{int(total_profit)} $")
+        col2.metric("Всего продаж (шт)", f"{int(total_items)}")
+        if best_item is not None:
+            col3.metric("Топ товар", f"{best_item.name}", f"{int(best_item['Прибыль в день'])} $")
+        
+        st.divider()
+        display_cols = ["Где купить", "Цена закупки", "Цена продажи (Маркет)", "Вес 1 шт", "Общий спрос в день", "Реально продать в день", "Прибыль в день"]
+        st.dataframe(result[display_cols].style.format(precision=1), use_container_width=True)
+    else:
+        st.warning("Нет прибыльных позиций. Проверьте цены (Маркет должен быть выше закупки).")
 
 # ==========================================
 # ВКЛАДКА 3: КОРЗИНА И РЕЙС (ВИТРИНА)
@@ -320,19 +349,16 @@ with tab_analysis:
 with tab_cart:
     st.header("Сборка рейса")
     
-    # Делаем две колонки: слева витрина, справа корзина
     col_shop, col_cart = st.columns([2, 1])
     
-    # --- ЛЕВАЯ КОЛОНКА: ВИТРИНА (ТОП-10) ---
+    # ЛЕВАЯ КОЛОНКА: ВИТРИНА
     with col_shop:
         st.subheader("🔥 Топ-10 самых выгодных предметов")
         
-        if not result.empty:
-            # Сортируем по прибыли и берем топ-10
+        if 'result' in locals() and not result.empty:
             top_items = result.sort_values("Прибыль с 1 шт", ascending=False).head(10)
             
             for index, row in top_items.iterrows():
-                # Карточка товара
                 st.markdown(f"""
                 <div class="item-card">
                     <div class="item-title">{index}</div>
@@ -342,7 +368,6 @@ with tab_cart:
                 </div>
                 """, unsafe_allow_html=True)
                 
-                # Кнопка добавления
                 if st.button(f"➕ Добавить {index}", key=f"add_{index}"):
                     if index in st.session_state['cart']:
                         st.session_state['cart'][index] += 1
@@ -352,7 +377,7 @@ with tab_cart:
         else:
             st.warning("Нет данных для витрины.")
 
-    # --- ПРАВАЯ КОЛОНКА: КОРЗИНА ---
+    # ПРАВАЯ КОЛОНКА: КОРЗИНА
     with col_cart:
         st.markdown('<div class="cart-container">', unsafe_allow_html=True)
         st.subheader("🛒 Ваш багажник")
@@ -361,10 +386,8 @@ with tab_cart:
             total_weight = 0
             total_profit = 0
             
-            # Выводим содержимое корзины
             for item, qty in list(st.session_state['cart'].items()):
-                # Данные для расчета
-                if item in result.index:
+                if 'result' in locals() and item in result.index:
                     buy_price = result.loc[item, "Цена закупки"]
                     sell_price = result.loc[item, "Цена продажи (Маркет)"]
                     item_weight = result.loc[item, "Вес 1 шт"]
@@ -375,11 +398,9 @@ with tab_cart:
                     total_profit += profit
                     total_weight += weight
                     
-                    # Строка корзины
                     st.markdown(f"**{item}** (x{qty})")
                     st.caption(f"{weight:.2f} кг | +{profit:.0f} $")
                     
-                    # Кнопки управления (удалить, изменить)
                     c1, c2, c3 = st.columns([1, 1, 1])
                     with c1:
                         if st.button("➕", key=f"plus_{item}"):
@@ -398,12 +419,10 @@ with tab_cart:
                             st.rerun()
                     st.markdown("---")
             
-            # Итоги
             st.subheader("Итого:")
             st.markdown(f"**Вес:** {total_weight:.2f} / {trunk_capacity} кг")
             st.markdown(f"**Прибыль:** {int(total_profit)} $")
             
-            # Прогресс-бар
             load_percent = min(total_weight / trunk_capacity, 1.0)
             st.progress(load_percent)
             
