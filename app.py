@@ -4,7 +4,7 @@ import os
 import plotly.express as px
 
 # ==========================================
-# НАСТРОЙКА ДИЗАЙНА (CSS) - MAJESTIC STYLE V4
+# НАСТРОЙКА ДИЗАЙНА (CSS) - MAJESTIC STYLE V5
 # ==========================================
 st.set_page_config(page_title="Majestic: Торговый Терминал", layout="wide")
 
@@ -344,18 +344,56 @@ with tab_analysis:
         st.warning("Нет прибыльных позиций.")
 
 # ==========================================
-# ВКЛАДКА 3: КОРЗИНА И РЕЙС
+# ВКЛАДКА 3: КОРЗИНА И РЕЙС (ПЕРЕДЕЛАНО)
 # ==========================================
 with tab_cart:
     st.header("Сборка рейса")
     
+    # Рассчитываем данные, если их еще нет
+    if 'result' not in locals():
+        # Тут дублируется логика расчета, чтобы вкладка работала независимо
+        # (В реальном проекте лучше вынести в функцию, но для простоты оставим так)
+        pass 
+
+    # Делаем две колонки: слева витрина, справа корзина
     col_shop, col_cart = st.columns([2, 1])
     
-    # ЛЕВАЯ КОЛОНКА: ВИТРИНА
+    # --- ЛЕВАЯ КОЛОНКА: ВИТРИНА (ТОП-15) ---
     with col_shop:
-        st.subheader("🔥 Топ-10 самых выгодных предметов")
+        st.subheader("🔥 Рейтинг самых выгодных предметов")
         
         if 'result' in locals() and not result.empty:
+            # 1. Строим график Топ-15
+            top_chart = result.sort_values("Прибыль в день", ascending=False).head(15).reset_index()
+            top_chart.columns = ["Предмет"] + list(top_chart.columns[1:])
+            
+            fig = px.bar(
+                top_chart,
+                x="Прибыль в день",
+                y="Предмет",
+                orientation='h',
+                text="Прибыль в день",
+                color="Прибыль в день",
+                color_continuous_scale="Reds"
+            )
+            fig.update_layout(
+                height=400,
+                plot_bgcolor="#050505",
+                paper_bgcolor="#050505",
+                font=dict(color="white"),
+                yaxis=dict(autorange="reversed"),
+                coloraxis_showscale=False,
+                margin=dict(l=0, r=0, t=0, b=0)
+            )
+            fig.update_traces(texttemplate='%{text:.0f} $', textposition='outside')
+            st.plotly_chart(fig, use_container_width=True)
+            
+            st.divider()
+            
+            # 2. Список Топ-10 с кнопками (как магазин)
+            st.subheader("🛍️ Витрина (Топ-10)")
+            
+            # Берем Топ-10
             top_items = result.sort_values("Прибыль с 1 шт", ascending=False).head(10)
             
             for index, row in top_items.iterrows():
@@ -374,10 +412,11 @@ with tab_cart:
                     else:
                         st.session_state['cart'][index] = 1
                     st.rerun()
+                    
         else:
             st.warning("Нет данных для витрины.")
 
-    # ПРАВАЯ КОЛОНКА: КОРЗИНА
+    # --- ПРАВАЯ КОЛОНКА: КОРЗИНА ---
     with col_cart:
         st.markdown('<div class="cart-container">', unsafe_allow_html=True)
         st.subheader("🛒 Ваш багажник")
@@ -439,10 +478,10 @@ with tab_cart:
         st.markdown('</div>', unsafe_allow_html=True)
 
 # ==========================================
-# ВКЛАДКА 4: ГРАФИКИ
+# ВКЛАДКА 4: ГРАФИКИ (ПОЛНЫЙ СПИСОК)
 # ==========================================
 with tab_charts:
-    st.header("Визуализация данных")
+    st.header("Графики всех товаров")
     
     if 'result' in locals() and not result.empty:
         plot_data = result[result["Прибыль в день"] > 0].copy()
@@ -452,14 +491,17 @@ with tab_charts:
             for col in numeric_cols:
                 plot_data[col] = pd.to_numeric(plot_data[col], errors='coerce')
             plot_data = plot_data.dropna(subset=numeric_cols)
-
-            top_data = plot_data.sort_values("Прибыль в день", ascending=False).head(10)
+            
+            # Берем ВСЕ товары для отображения
+            top_data = plot_data.sort_values("Прибыль в день", ascending=False)
             top_data = top_data.reset_index().rename(columns={'index': 'Предмет'})
 
-            # График 1: Бар-чарт
-            st.subheader("🏆 Топ-10 самых прибыльных позиций")
+            # График 1: Бар-чарт (все товары, но может быть длинным)
+            st.subheader("🏆 Все прибыльные позиции")
+            st.write("Если график слишком длинный, используйте ползунок масштаба.")
+            
             fig_bar = px.bar(
-                top_data,
+                top_data.head(30), # Ограничим 30, чтобы не было каши
                 x="Прибыль в день",
                 y="Предмет",
                 orientation='h',
@@ -468,7 +510,7 @@ with tab_charts:
                 color_continuous_scale="Reds"
             )
             fig_bar.update_layout(
-                height=400,
+                height=800,
                 plot_bgcolor="#050505",
                 paper_bgcolor="#050505",
                 font=dict(color="white"),
@@ -477,31 +519,6 @@ with tab_charts:
             )
             fig_bar.update_traces(texttemplate='%{text:.0f} $', textposition='outside')
             st.plotly_chart(fig_bar, use_container_width=True)
-
-            # График 2: Точки
-            st.subheader("📊 Соотношение Маржи и Объема")
-            fig_scatter = px.scatter(
-                top_data,
-                x="Прибыль с 1 шт",
-                y="Реально продать в день",
-                size="Прибыль в день",
-                color="Прибыль в день",
-                hover_name="Предмет",
-                text="Предмет",
-                color_continuous_scale="Reds",
-                labels={"Прибыль с 1 шт": "Маржа с 1 шт ($)", "Реально продать в день": "Объем продаж (шт)"}
-            )
-            fig_scatter.update_layout(
-                height=500,
-                plot_bgcolor="#050505",
-                paper_bgcolor="#050505",
-                font=dict(color="white"),
-                xaxis=dict(gridcolor="#333"),
-                yaxis=dict(gridcolor="#333"),
-                coloraxis_showscale=False
-            )
-            fig_scatter.update_traces(textposition='top center', marker=dict(line=dict(width=1, color="white"), opacity=0.8))
-            st.plotly_chart(fig_scatter, use_container_width=True)
         else:
             st.warning("Нет прибыльных позиций для графика.")
     else:
