@@ -2,12 +2,10 @@ import streamlit as st
 import pandas as pd
 import numpy as np
 
-st.set_page_config(page_title="GTA 5 RP: 22x24/7", layout="wide")
-st.title("📊 Маржа: 22 магазина 24/7 -> Маркет (Мемфис)")
-st.write("Вводите цены прямо в таблицу. Пустые ячейки (0) не учитываются при поиске лучшей цены.")
+st.set_page_config(page_title="GTA 5 RP: Цены 24/7", layout="wide")
+st.title("🛒 Ввод цен 24/7 и Анализ Маркета")
 
-# --- Инициализация состояния (сессии) ---
-# Список предметов, которые мы собираем с ваших скриншотов
+# --- Инициализация данных ---
 if 'items' not in st.session_state:
     st.session_state['items'] = [
         "Набор отверток", "Скотч", "Рация", "Веревка", "Пачка сигарет", "Дверной замок", 
@@ -23,16 +21,13 @@ if 'items' not in st.session_state:
         "Чипсы", "Корн-дог", "Лимонад"
     ]
 
-# Список из 22 магазинов
 if 'shops' not in st.session_state:
     st.session_state['shops'] = [f"24/7 №{i}" for i in range(1, 23)]
 
-# Инициализация пустой таблицы цен (если ее нет)
-# Индекс - предметы, Колонки - магазины + Маркет
-if 'prices_df' not in st.session_state:
-    cols = st.session_state['shops'] + ["Маркет"]
-    st.session_state['prices_df'] = pd.DataFrame(0.0, index=st.session_state['items'], columns=cols)
-    # Заполним сразу данными для 9-го магазина, которые вы прислали
+# Храним данные в виде словаря: {'24/7 №1': {'Пиво': 250, ...}, ...}
+if 'data' not in st.session_state:
+    st.session_state['data'] = {shop: {} for shop in st.session_state['shops']}
+    # Заранее забиваем 9-й магазин
     data_9 = {
         "Набор отверток": 450, "Скотч": 230, "Рация": 3110, "Веревка": 250, "Пачка сигарет": 115, 
         "Дверной замок": 3803, "Пачка сигар Estancia": 425, "Бонг": 2000, "Зажигалка": 250, 
@@ -49,97 +44,130 @@ if 'prices_df' not in st.session_state:
         "Пшено": 993, "Лапша": 1112, "Мед": 1378, "Баллончик с краской": 6002, "Чипсы": 800, 
         "Корн-дог": 850, "Лимонад": 900
     }
-    for item, price in data_9.items():
-        if item in st.session_state['prices_df'].index:
-            st.session_state['prices_df'].loc[item, "24/7 №9"] = float(price)
+    st.session_state['data']["24/7 №9"] = data_9
+
+# Цены на маркете (отдельно)
+if 'market_prices' not in st.session_state:
+    st.session_state['market_prices'] = {item: 0 for item in st.session_state['items']}
 
 # --- Вкладки ---
-tab1, tab2 = st.tabs(["📝 Ввод данных (Матрица)", "📈 Анализ выгоды"])
+tab_input, tab_analysis = st.tabs(["⚡ Ввод цен в магазин", "📈 Анализ прибыли"])
 
 # ============================================================
-# ВКЛАДКА 1: МАТРИЦА ВВОДА
+# ВКЛАДКА 1: ВВОД ПО МАГАЗИНУ
 # ============================================================
-with tab1:
-    st.header("Ввод цен по магазинам")
-    st.write("Двойной клик по ячейке, чтобы изменить цену. Сайт сам запомнит изменения.")
+with tab_input:
+    st.header("Быстрый ввод по магазину")
     
-    # Настройки колонок для удобного ввода
-    column_config = {}
-    for shop in st.session_state['shops']:
-        column_config[shop] = st.column_config.NumberColumn(shop, min_value=0.0, format="%d $")
-    column_config["Маркет"] = st.column_config.NumberColumn("Маркет (Продажа)", min_value=0.0, format="%d $")
-
-    # Вывод таблицы
-    edited_df = st.data_editor(
-        st.session_state['prices_df'],
-        use_container_width=True,
-        height=800, # Делаем таблицу высокой
-        column_config=column_config,
-        key="matrix_editor"
-    )
+    # Выбор магазина
+    selected_shop = st.selectbox("Выберите магазин для ввода цен:", st.session_state['shops'])
     
-    # Сохраняем изменения в сессию
-    if not edited_df.equals(st.session_state['prices_df']):
-        st.session_state['prices_df'] = edited_df
+    st.write(f"Вводите цены для **{selected_shop}**. (0 = нет в наличии/не знаете)")
+    
+    # Загружаем текущие данные для магазина
+    current_prices = st.session_state['data'][selected_shop]
+    
+    # Сетка для ввода (4 колонки)
+    cols = st.columns(4)
+    input_values = {}
+    
+    for i, item in enumerate(st.session_state['items']):
+        col_idx = i % 4
+        with cols[col_idx]:
+            val = current_prices.get(item, 0)
+            input_values[item] = st.number_input(
+                label=item, 
+                min_value=0, 
+                value=int(val), 
+                step=1, 
+                key=f"input_{selected_shop}_{item}"
+            )
+            
+    # Кнопка сохранения
+    if st.button("💾 Сохранить цены для этого магазина", type="primary"):
+        # Обновляем данные в памяти
+        for item, val in input_values.items():
+            if val > 0:
+                st.session_state['data'][selected_shop][item] = val
+            else:
+                # Если 0, удаляем, чтобы не мешало
+                if item in st.session_state['data'][selected_shop]:
+                    del st.session_state['data'][selected_shop][item]
+        st.success(f"Цены для {selected_shop} успешно сохранены!")
         st.rerun()
+
+    st.divider()
+    st.subheader("Загрузка цен на маркет")
+    st.write("Введите цены продажи на маркете (вводите только те, которые актуальны).")
+    
+    with st.form("market_form"):
+        market_cols = st.columns(4)
+        market_input = {}
+        for i, item in enumerate(st.session_state['items']):
+            col_idx = i % 4
+            with market_cols[col_idx]:
+                val = st.session_state['market_prices'].get(item, 0)
+                market_input[item] = st.number_input(
+                    f"Маркет: {item}", 
+                    min_value=0, 
+                    value=int(val), 
+                    step=1, 
+                    key=f"mkt_{item}"
+                )
+        
+        if st.form_submit_button("💾 Сохранить цены маркета"):
+            for item, val in market_input.items():
+                st.session_state['market_prices'][item] = val
+            st.success("Цены маркета сохранены!")
+            st.rerun()
 
 # ============================================================
 # ВКЛАДКА 2: АНАЛИЗ
 # ============================================================
-with tab2:
-    st.header("Анализ: Где купить дешевле и какова прибыль")
+with tab_analysis:
+    st.header("Анализ: Где закупаться выгоднее?")
     
-    df = st.session_state['prices_df']
+    # Собираем данные в таблицу для анализа
+    analysis_data = []
     
-    # 1. Отделяем магазины от маркета
-    shops_cols = st.session_state['shops']
-    shops_df = df[shops_cols].copy()
-    market_df = df["Маркет"].copy()
+    for item in st.session_state['items']:
+        # Ищем минимальную цену среди магазинов
+        best_price = float('inf')
+        best_shop = "-"
+        
+        for shop in st.session_state['shops']:
+            price = st.session_state['data'][shop].get(item, 0)
+            if 0 < price < best_price:
+                best_price = price
+                best_shop = shop
+        
+        market_price = st.session_state['market_prices'].get(item, 0)
+        
+        # Если нашли закупку и есть цена маркета
+        if best_price != float('inf') and market_price > 0:
+            profit = market_price - best_price
+            analysis_data.append({
+                "Предмет": item,
+                "Где купить": best_shop,
+                "Цена закупки": best_price,
+                "Цена на Маркете": market_price,
+                "Прибыль": profit
+            })
     
-    # 2. Находим минимальную цену среди магазинов для каждого предмета
-    # Заменяем нули на NaN, чтобы они не считались как минимальная цена
-    shops_df_nan = shops_df.replace(0, np.nan)
-    
-    min_prices = shops_df_nan.min(axis=1)
-    best_shop_idx = shops_df_nan.idxmin(axis=1) # Название колонки (магазина) с минимальной ценой
-    
-    # 3. Формируем итоговую таблицу
-    result = pd.DataFrame(index=df.index)
-    result["Где купить (Магазин)"] = best_shop_idx
-    result["Цена закупки"] = min_prices
-    result["Цена продажи (Маркет)"] = market_df
-    result["Прибыль"] = result["Цена продажи (Маркет)"] - result["Цена закупки"]
-    
-    # Убираем предметы, где нет данных либо для магазина, либо для маркета
-    result = result.dropna(subset=["Цена закупки", "Цена продажи (Маркет)"])
-    
-    if result.empty:
-        st.warning("Пока нет данных для анализа. Заполните хотя бы одну цену в магазине и цену на маркете.")
+    if not analysis_data:
+        st.warning("Пока нет данных для анализа. Заполните хотя бы один магазин и цены на маркет.")
     else:
-        # Сортируем по прибыли
-        result = result.sort_values("Прибыль", ascending=False)
+        df_result = pd.DataFrame(analysis_data)
+        # Фильтруем только выгодные
+        df_result = df_result[df_result["Прибыль"] > 0]
+        df_result = df_result.sort_values("Прибыль", ascending=False)
         
-        # Очищаем от нулевой прибыли, если нужно
-        result = result[result["Прибыль"] > 0]
+        st.subheader("🏆 Топ самых выгодных предложений")
         
-        st.subheader("🏆 Самые выгодные предложения")
-        st.write("Здесь показан самый дешевый магазин для каждого предмета и ваша чистая прибыль.")
+        # Стилизация
+        styled_df = df_result.style.map(
+            lambda x: 'background-color: #d4edda; color: #155724' if x > 0 else 'background-color: #f8d7da; color: #721c24',
+            subset=["Прибыль"]
+        ).format({"Цена закупки": "{:.0f} $", "Цена на Маркете": "{:.0f} $", "Прибыль": "{:.0f} $"})
         
-        # Подсветка зеленым/красным
-        def color_profit(val):
-            return 'background-color: #d4edda; color: #155724' if val > 0 else 'background-color: #f8d7da; color: #721c24'
-            
-        styled_result = result.style.map(color_profit, subset=["Прибыль"]).format(precision=0, thousands=" ")
-        
-        st.dataframe(styled_result, use_container_width=True, height=800)
-        
-        st.divider()
-        
-        # Кнопка скачивания
-        csv = result.to_csv().encode('utf-8-sig')
-        st.download_button(
-            label="📥 Скачать анализ в CSV",
-            data=csv,
-            file_name='best_deals.csv',
-            mime='text/csv',
-        )
+        st.dataframe(styled_df, use_container_width=True, height=600)
