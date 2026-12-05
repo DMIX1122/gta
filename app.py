@@ -2,17 +2,18 @@ import streamlit as st
 import pandas as pd
 import os
 import plotly.express as px
+import plotly.graph_objects as go
 
 # ==========================================
-# НАСТРОЙКА ДИЗАЙНА (CSS) - MAJESTIC STYLE
+# НАСТРОЙКА ДИЗАЙНА (CSS) - MAJESTIC STYLE V2
 # ==========================================
 st.set_page_config(page_title="Majestic: Торговый Терминал", layout="wide")
 
 st.markdown("""
 <style>
-    /* Основной фон - почти черный, как на сайте Majestic */
+    /* Основной фон - черный с легким красным отливом */
     .stApp {
-        background-color: #050505;
+        background: radial-gradient(circle at top right, #1A0505 0%, #050505 100%);
         color: #E0E0E0;
     }
     
@@ -22,12 +23,12 @@ st.markdown("""
         font-family: 'Impact', 'Arial Black', sans-serif;
         text-transform: uppercase;
         letter-spacing: 2px;
-        text-shadow: 0 0 10px rgba(255, 0, 60, 0.5); /* Красное свечение */
+        text-shadow: 0 0 15px rgba(255, 0, 60, 0.6);
     }
     
     /* Стили для вкладок */
     .stTabs [data-baseweb="tab-list"] {
-        gap: 20px;
+        gap: 15px;
         background-color: transparent;
         border-bottom: 2px solid #333;
     }
@@ -41,31 +42,33 @@ st.markdown("""
         padding: 0 20px;
     }
     .stTabs [aria-selected="true"] {
-        color: #FF003C; /* Красный Majestic */
+        color: #FF003C;
         border-bottom: 3px solid #FF003C;
+        text-shadow: 0 0 10px #FF003C;
     }
     
-    /* Стили для метрик (карточек с цифрами) */
+    /* Стили для метрик (карточек) */
     [data-testid="stMetric"] {
         background: linear-gradient(135deg, #1A0005 0%, #0A0A0A 100%);
         border-radius: 10px;
         padding: 20px;
+        border: 1px solid #333;
         border-left: 4px solid #FF003C;
-        box-shadow: 0 0 20px rgba(255, 0, 60, 0.1);
+        box-shadow: 0 0 20px rgba(255, 0, 60, 0.2);
     }
     [data-testid="stMetricValue"] {
         color: #FFFFFF;
-        font-size: 36px;
+        font-size: 32px;
         font-weight: 900;
     }
     [data-testid="stMetricLabel"] {
         color: #FF003C;
-        font-size: 14px;
+        font-size: 12px;
         text-transform: uppercase;
         font-weight: bold;
     }
     
-    /* Стили для кнопок */
+    /* Кнопки */
     .stButton>button {
         background: linear-gradient(90deg, #FF003C, #CC0030);
         color: #FFFFFF;
@@ -78,11 +81,11 @@ st.markdown("""
     }
     .stButton>button:hover {
         background: linear-gradient(90deg, #CC0030, #990020);
-        box-shadow: 0 0 20px rgba(255, 0, 60, 0.8);
-        transform: scale(1.02);
+        box-shadow: 0 0 25px rgba(255, 0, 60, 0.9);
+        transform: scale(1.05);
     }
     
-    /* Стили для полей ввода */
+    /* Поля ввода */
     .stTextArea textarea, .stNumberInput input, .stSelectbox select {
         background-color: #0A0A0A !important;
         color: #FFFFFF !important;
@@ -91,19 +94,25 @@ st.markdown("""
     }
     .stTextArea textarea:focus, .stNumberInput input:focus {
         border-color: #FF003C !important;
-        box-shadow: 0 0 5px rgba(255, 0, 60, 0.5) !important;
+        box-shadow: 0 0 10px rgba(255, 0, 60, 0.5) !important;
     }
     
     /* Таблицы */
     [data-testid="stDataFrame"] {
         border: 1px solid #333;
         border-radius: 10px;
+        background-color: #0A0A0A;
     }
     
     /* Сайдбар */
     [data-testid="stSidebar"] {
         background-color: #0A0A0A;
         border-right: 1px solid #FF003C;
+    }
+    
+    /* Полоса прогресса (багажник) */
+    .stProgress > div > div > div > div {
+        background-image: linear-gradient(90deg, #FF003C, #FFAA00);
     }
 </style>
 """, unsafe_allow_html=True)
@@ -131,6 +140,13 @@ with st.sidebar:
     st.markdown("### ⚙️ Параметры")
     trunk_capacity = st.number_input("Вместимость багажника (кг)", min_value=1.0, value=float(settings.get("trunk_capacity", 50.0)), step=1.0)
     market_share = st.slider("Ваша доля рынка (%)", min_value=1, max_value=100, value=int(settings.get("market_share", 20)), step=1)
+    
+    # Визуальная полоса багажника
+    st.markdown("**Загрузка багажника:**")
+    # Заглушка: просто показываем заполненность на основе выбранного товара (в реальности надо считать)
+    st.progress(0.5) 
+    st.caption("50% заполнено (пример)")
+    
     st.info("Настройки сохраняются автоматически.")
 
 if trunk_capacity != settings.get("trunk_capacity") or market_share != settings.get("market_share"):
@@ -305,75 +321,65 @@ with tab_analysis:
         st.subheader("📋 Все выгодные позиции")
         display_cols = ["Где купить", "Цена закупки", "Цена продажи (Маркет)", "Вес 1 шт", "Общий спрос в день", "Реально продать в день", "Прибыль в день"]
         st.dataframe(result[display_cols].style.format(precision=1), use_container_width=True)
+        
+        # --- Кнопка скачивания отчета ---
+        csv = result[display_cols].to_csv().encode('utf-8')
+        st.download_button(
+            label="📥 Скачать отчет (CSV)",
+            data=csv,
+            file_name='majestic_report.csv',
+            mime='text/csv',
+        )
     else:
         st.warning("Нет прибыльных позиций. Проверьте цены (Маркет должен быть выше закупки).")
 
 # ==========================================
-# ВКЛАДКА 3: ГРАФИКИ
+# ВКЛАДКА 3: ГРАФИКИ (С ПАРАМЕТРАМИ)
 # ==========================================
 with tab_charts:
-    st.header("Визуализация данных")
+    st.header("Визуализация данных и Калькулятор")
     
     if 'result' in locals() and not result.empty:
-        plot_data = result[result["Прибыль в день"] > 0].copy()
+        # Добавим интерактивный ползунок
+        st.subheader("Настройка калькулятора")
+        col_a, col_b = st.columns(2)
+        with col_a:
+            dynamic_budget = st.number_input("Ваш бюджет на закупку ($)", min_value=0, value=100000, step=1000)
+        with col_b:
+            dynamic_space = st.slider("Свободно в багажнике (кг)", min_value=1.0, max_value=float(trunk_capacity), value=float(trunk_capacity))
         
-        if not plot_data.empty:
-            numeric_cols = ["Прибыль с 1 шт", "Реально продать в день", "Прибыль в день"]
-            for col in numeric_cols:
-                plot_data[col] = pd.to_numeric(plot_data[col], errors='coerce')
-            plot_data = plot_data.dropna(subset=numeric_cols)
+        # Пересчет с учетом бюджета и свободного места
+        calc_data = result.copy()
+        calc_data["Можно купить (бюджет)"] = (dynamic_budget / calc_data["Цена закупки"]).apply(lambda x: int(x) if x > 0 else 0)
+        calc_data["Влезет (место)"] = (dynamic_space / calc_data["Вес 1 шт"]).apply(lambda x: int(x) if x > 0 else 0)
+        calc_data["Реальный план"] = calc_data[["Можно купить (бюджет)", "Влезет (место)", "Реально продать в день"]].min(axis=1)
+        calc_data["Реальная прибыль"] = calc_data["Прибыль с 1 шт"] * calc_data["Реальный план"]
+        
+        calc_data = calc_data.sort_values("Реальная прибыль", ascending=False).head(10)
+        calc_data = calc_data.reset_index().rename(columns={'index': 'Предмет'})
 
-            top_data = plot_data.sort_values("Прибыль в день", ascending=False).head(10)
-            top_data = top_data.reset_index().rename(columns={'index': 'Предмет'})
+        # График: План на день
+        st.subheader("🏆 Топ-10 по плану (с учетом бюджета и места)")
+        fig_bar = px.bar(
+            calc_data,
+            x="Реальная прибыль",
+            y="Предмет",
+            orientation='h',
+            text="Реальная прибыль",
+            color="Реальная прибыль",
+            color_continuous_scale="Reds"
+        )
+        fig_bar.update_layout(
+            height=400,
+            plot_bgcolor="#050505",
+            paper_bgcolor="#050505",
+            font=dict(color="white"),
+            yaxis=dict(autorange="reversed"),
+            coloraxis_showscale=False
+        )
+        fig_bar.update_traces(texttemplate='%{text:.0f} $', textposition='outside')
+        st.plotly_chart(fig_bar, use_container_width=True)
 
-            # График 1: Бар-чарт
-            st.subheader("🏆 Топ-10 самых прибыльных позиций")
-            fig_bar = px.bar(
-                top_data,
-                x="Прибыль в день",
-                y="Предмет",
-                orientation='h',
-                text="Прибыль в день",
-                color="Прибыль в день",
-                color_continuous_scale="Reds" # Красная шкала
-            )
-            fig_bar.update_layout(
-                height=400,
-                plot_bgcolor="#050505",
-                paper_bgcolor="#050505",
-                font=dict(color="white"),
-                yaxis=dict(autorange="reversed"),
-                coloraxis_showscale=False
-            )
-            fig_bar.update_traces(texttemplate='%{text:.0f} $', textposition='outside')
-            st.plotly_chart(fig_bar, use_container_width=True)
-
-            # График 2: Точки
-            st.subheader("📊 Соотношение Маржи и Объема")
-            fig_scatter = px.scatter(
-                top_data,
-                x="Прибыль с 1 шт",
-                y="Реально продать в день",
-                size="Прибыль в день",
-                color="Прибыль в день",
-                hover_name="Предмет",
-                text="Предмет",
-                color_continuous_scale="Reds",
-                labels={"Прибыль с 1 шт": "Маржа с 1 шт ($)", "Реально продать в день": "Объем продаж (шт)"}
-            )
-            fig_scatter.update_layout(
-                height=500,
-                plot_bgcolor="#050505",
-                paper_bgcolor="#050505",
-                font=dict(color="white"),
-                xaxis=dict(gridcolor="#333"),
-                yaxis=dict(gridcolor="#333"),
-                coloraxis_showscale=False
-            )
-            fig_scatter.update_traces(textposition='top center', marker=dict(line=dict(width=1, color="white"), opacity=0.8))
-            st.plotly_chart(fig_scatter, use_container_width=True)
-        else:
-            st.warning("Нет прибыльных позиций для графика.")
     else:
         st.warning("Сначала заполните данные на вкладке 'Анализ рынка'.")
 
