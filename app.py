@@ -1,196 +1,145 @@
 import streamlit as st
 import pandas as pd
-import os
+import numpy as np
 
-st.set_page_config(page_title="GTA 5 RP: Маржа", layout="wide")
-st.title("📊 Маржа: Бизнесы → Маркет (Мемфис)")
+st.set_page_config(page_title="GTA 5 RP: 22x24/7", layout="wide")
+st.title("📊 Маржа: 22 магазина 24/7 -> Маркет (Мемфис)")
+st.write("Вводите цены прямо в таблицу. Пустые ячейки (0) не учитываются при поиске лучшей цены.")
 
-# --- Файлы ---
-ITEMS_FILE = "items.csv"
-POINTS_FILE = "points.csv"
-PRICES_FILE = "prices.csv"
+# --- Инициализация состояния (сессии) ---
+# Список предметов, которые мы собираем с ваших скриншотов
+if 'items' not in st.session_state:
+    st.session_state['items'] = [
+        "Набор отверток", "Скотч", "Рация", "Веревка", "Пачка сигарет", "Дверной замок", 
+        "Пачка сигар Estancia", "Бонг", "Зажигалка", "Стакан Кофе", "Бумбокс", "Аптечка", 
+        "Пиво Ribwasser", "Гамбургер", "Гитара", "Молоко", "Лейка", "Банка eCola", 
+        "Шоколад Meteorite", "Шоколад EgoChaser", "Кабельная стяжка", "SIM-карта", 
+        "Бинт медицинский", "Нож", "Пустой мешок", "Игральные кости", "Лотерейный билет", 
+        "Заготовка под ключ", "Вейп", "Кальян", "Роза", "Мишка", "Парашют", "Гриль", 
+        "Семена картофеля", "Семена капусты", "Семена тыквы", "Семена кукурузы", 
+        "Семена пшеницы", "Семена банана", "Кошелек", "Dragy", "Огурец", "Баклажан", 
+        "Свекла", "Перец", "Бутылка воды", "Лук", "Морковь", "Яблоко", "Яйцо", "Сыр", 
+        "Сливочное масло", "Помидор", "Рис", "Пшено", "Лапша", "Мед", "Баллончик с краской", 
+        "Чипсы", "Корн-дог", "Лимонад"
+    ]
 
-def load_csv(path, columns):
-    if os.path.exists(path):
-        return pd.read_csv(path)
-    return pd.DataFrame(columns=columns)
+# Список из 22 магазинов
+if 'shops' not in st.session_state:
+    st.session_state['shops'] = [f"24/7 №{i}" for i in range(1, 23)]
 
-items_df = load_csv(ITEMS_FILE, ["Предмет"])
-points_df = load_csv(POINTS_FILE, ["Точка", "Тип"])
-prices_df = load_csv(PRICES_FILE, ["Предмет", "Точка", "Цена"])
-
-# Стартовые данные
-if items_df.empty:
-    items_df = pd.DataFrame({"Предмет": ["Пиво", "Бинт", "Леика", "Сигареты", "Вода", "Семена пшеницы"]})
-    items_df.to_csv(ITEMS_FILE, index=False)
-
-if points_df.empty:
-    points_df = pd.DataFrame({
-        "Точка": ["24/7 №1", "24/7 №2", "Заправка №1", "Амунка №1", "Маркет"],
-        "Тип": ["Бизнес", "Бизнес", "Бизнес", "Бизнес", "Маркет"]
-    })
-    points_df.to_csv(POINTS_FILE, index=False)
+# Инициализация пустой таблицы цен (если ее нет)
+# Индекс - предметы, Колонки - магазины + Маркет
+if 'prices_df' not in st.session_state:
+    cols = st.session_state['shops'] + ["Маркет"]
+    st.session_state['prices_df'] = pd.DataFrame(0.0, index=st.session_state['items'], columns=cols)
+    # Заполним сразу данными для 9-го магазина, которые вы прислали
+    data_9 = {
+        "Набор отверток": 450, "Скотч": 230, "Рация": 3110, "Веревка": 250, "Пачка сигарет": 115, 
+        "Дверной замок": 3803, "Пачка сигар Estancia": 425, "Бонг": 2000, "Зажигалка": 250, 
+        "Стакан Кофе": 300, "Бумбокс": 200, "Аптечка": 801, "Пиво Ribwasser": 250, "Гамбургер": 980, 
+        "Гитара": 1603, "Молоко": 350, "Лейка": 1651, "Банка eCola": 960, "Шоколад Meteorite": 540, 
+        "Шоколад EgoChaser": 480, "Кабельная стяжка": 400, "SIM-карта": 2000, "Бинт медицинский": 900, 
+        "Нож": 650, "Пустой мешок": 320, "Игральные кости": 1400, "Лотерейный билет": 10000, 
+        "Заготовка под ключ": 2000, "Вейп": 1326, "Кальян": 2593, "Роза": 2000, "Мишка": 2000, 
+        "Парашют": 4500, "Гриль": 4000, "Семена картофеля": 250, "Семена капусты": 220, 
+        "Семена тыквы": 360, "Семена кукурузы": 350, "Семена пшеницы": 200, "Семена банана": 650, 
+        "Кошелек": 6275, "Dragy": 5238, "Огурец": 975, "Баклажан": 1005, "Свекла": 1003, 
+        "Перец": 974, "Бутылка воды": 904, "Лук": 958, "Морковь": 1007, "Яблоко": 1004, 
+        "Яйцо": 1109, "Сыр": 1194, "Сливочное масло": 1181, "Помидор": 976, "Рис": 1126, 
+        "Пшено": 993, "Лапша": 1112, "Мед": 1378, "Баллончик с краской": 6002, "Чипсы": 800, 
+        "Корн-дог": 850, "Лимонад": 900
+    }
+    for item, price in data_9.items():
+        if item in st.session_state['prices_df'].index:
+            st.session_state['prices_df'].loc[item, "24/7 №9"] = float(price)
 
 # --- Вкладки ---
-tab1, tab2, tab3, tab4 = st.tabs([
-    "⚡ Быстрый ввод по точке",
-    "📈 Анализ маржи",
-    "🗂️ Справочники",
-    "📋 Все цены"
-])
+tab1, tab2 = st.tabs(["📝 Ввод данных (Матрица)", "📈 Анализ выгоды"])
 
 # ============================================================
-# ВКЛАДКА 1: БЫСТРЫЙ ВВОД
+# ВКЛАДКА 1: МАТРИЦА ВВОДА
 # ============================================================
 with tab1:
-    st.header("⚡ Быстрый ввод цен по точке")
-    st.write("Выберите точку, введите цены для всех предметов и сохраните одной кнопкой.")
+    st.header("Ввод цен по магазинам")
+    st.write("Двойной клик по ячейке, чтобы изменить цену. Сайт сам запомнит изменения.")
+    
+    # Настройки колонок для удобного ввода
+    column_config = {}
+    for shop in st.session_state['shops']:
+        column_config[shop] = st.column_config.NumberColumn(shop, min_value=0.0, format="%d $")
+    column_config["Маркет"] = st.column_config.NumberColumn("Маркет (Продажа)", min_value=0.0, format="%d $")
 
-    if points_df.empty or items_df.empty:
-        st.warning("Сначала добавьте предметы и точки на вкладке «Справочники».")
-    else:
-        col1, col2 = st.columns([2, 3])
-        with col1:
-            point = st.selectbox("Выберите точку", points_df["Точка"].tolist())
-            point_type = points_df.loc[points_df["Точка"] == point, "Тип"].values[0]
-            st.info(f"Тип точки: **{point_type}**")
-
-        with col2:
-            st.write("Введите цены (0 = нет данных):")
-            current = prices_df[prices_df["Точка"] == point].set_index("Предмет")["Цена"].to_dict()
-
-            input_data = {}
-            for item in items_df["Предмет"].tolist():
-                default = float(current.get(item, 0))
-                input_data[item] = st.number_input(
-                    f"{item}", min_value=0.0, step=1.0, value=default, key=f"{point}_{item}"
-                )
-
-        if st.button("💾 Сохранить все цены для этой точки", type="primary"):
-            new_rows = []
-            for item, price in input_data.items():
-                if price > 0:
-                    new_rows.append({"Предмет": item, "Точка": point, "Цена": price})
-            if new_rows:
-                prices_df = prices_df[prices_df["Точка"] != point]
-                prices_df = pd.concat([prices_df, pd.DataFrame(new_rows)], ignore_index=True)
-                prices_df.to_csv(PRICES_FILE, index=False)
-                st.success(f"Сохранено {len(new_rows)} цен для «{point}».")
-                st.rerun()
-            else:
-                st.warning("Не введено ни одной цены.")
-
-    st.divider()
-    st.subheader("📤 Загрузить CSV с ценами")
-    st.write("Формат: `Предмет, Точка, Цена`")
-    uploaded = st.file_uploader("CSV файл", type="csv", key="csv_upload")
-    if uploaded:
-        new_data = pd.read_csv(uploaded)
-        if all(c in new_data.columns for c in ["Предмет", "Точка", "Цена"]):
-            prices_df = pd.concat([prices_df, new_data], ignore_index=True)
-            prices_df.drop_duplicates(subset=["Предмет", "Точка"], keep="last", inplace=True)
-            prices_df.to_csv(PRICES_FILE, index=False)
-            st.success("Данные загружены.")
-            st.rerun()
-        else:
-            st.error("Нужны колонки: Предмет, Точка, Цена")
+    # Вывод таблицы
+    edited_df = st.data_editor(
+        st.session_state['prices_df'],
+        use_container_width=True,
+        height=800, # Делаем таблицу высокой
+        column_config=column_config,
+        key="matrix_editor"
+    )
+    
+    # Сохраняем изменения в сессию
+    if not edited_df.equals(st.session_state['prices_df']):
+        st.session_state['prices_df'] = edited_df
+        st.rerun()
 
 # ============================================================
-# ВКЛАДКА 2: АНАЛИЗ МАРЖИ
+# ВКЛАДКА 2: АНАЛИЗ
 # ============================================================
 with tab2:
-    st.header("📈 Где закупать и где продавать")
-
-    if prices_df.empty:
-        st.info("Нет цен. Введите их на вкладке «Быстрый ввод».")
+    st.header("Анализ: Где купить дешевле и какова прибыль")
+    
+    df = st.session_state['prices_df']
+    
+    # 1. Отделяем магазины от маркета
+    shops_cols = st.session_state['shops']
+    shops_df = df[shops_cols].copy()
+    market_df = df["Маркет"].copy()
+    
+    # 2. Находим минимальную цену среди магазинов для каждого предмета
+    # Заменяем нули на NaN, чтобы они не считались как минимальная цена
+    shops_df_nan = shops_df.replace(0, np.nan)
+    
+    min_prices = shops_df_nan.min(axis=1)
+    best_shop_idx = shops_df_nan.idxmin(axis=1) # Название колонки (магазина) с минимальной ценой
+    
+    # 3. Формируем итоговую таблицу
+    result = pd.DataFrame(index=df.index)
+    result["Где купить (Магазин)"] = best_shop_idx
+    result["Цена закупки"] = min_prices
+    result["Цена продажи (Маркет)"] = market_df
+    result["Прибыль"] = result["Цена продажи (Маркет)"] - result["Цена закупки"]
+    
+    # Убираем предметы, где нет данных либо для магазина, либо для маркета
+    result = result.dropna(subset=["Цена закупки", "Цена продажи (Маркет)"])
+    
+    if result.empty:
+        st.warning("Пока нет данных для анализа. Заполните хотя бы одну цену в магазине и цену на маркете.")
     else:
-        merged_all = prices_df.merge(points_df, on="Точка", how="left")
-
-        biz = merged_all[merged_all["Тип"] == "Бизнес"]
-        market = merged_all[merged_all["Тип"] == "Маркет"]
-
-        if biz.empty or market.empty:
-            st.warning("Нужны цены и по бизнесам, и по маркету.")
-        else:
-            # Мин. цена закупки
-            buy_min = biz.loc[biz.groupby("Предмет")["Цена"].idxmin()][["Предмет", "Точка", "Цена"]]
-            buy_min = buy_min.rename(columns={"Точка": "Где купить", "Цена": "Цена закупки"})
-
-            # Макс. цена продажи
-            sell_max = market.loc[market.groupby("Предмет")["Цена"].idxmax()][["Предмет", "Точка", "Цена"]]
-            sell_max = sell_max.rename(columns={"Точка": "Где продать", "Цена": "Цена продажи"})
-
-            result = pd.merge(buy_min, sell_max, on="Предмет", how="inner")
-
-            if result.empty:
-                st.warning("Нет предметов, которые есть и в бизнесах, и на маркете.")
-            else:
-                result["Прибыль"] = result["Цена продажи"] - result["Цена закупки"]
-                result = result.sort_values("Прибыль", ascending=False)
-
-                st.subheader("🏆 Топ по прибыли")
-                st.dataframe(
-                    result[["Предмет", "Где купить", "Цена закупки",
-                            "Где продать", "Цена продажи", "Прибыль"]],
-                    use_container_width=True
-                )
-
-                st.divider()
-                st.subheader("📉 Все предметы")
-                def color_profit(val):
-                    return "color: red" if val < 0 else "color: green"
-                styled = result.style.map(color_profit, subset=["Прибыль"])
-                st.dataframe(styled, use_container_width=True)
-
-                csv = result.to_csv(index=False).encode("utf-8-sig")
-                st.download_button("📥 Скачать анализ в CSV", csv, "analysis.csv", "text/csv")
-
-# ============================================================
-# ВКЛАДКА 3: СПРАВОЧНИКИ
-# ============================================================
-with tab3:
-    st.header("🗂️ Справочники предметов и точек")
-
-    col1, col2 = st.columns(2)
-
-    with col1:
-        st.subheader("Предметы")
-        edited_items = st.data_editor(items_df, num_rows="dynamic", use_container_width=True, key="items_editor")
-        if st.button("💾 Сохранить предметы"):
-            edited_items.to_csv(ITEMS_FILE, index=False)
-            st.success("Список предметов сохранён.")
-            st.rerun()
-
-    with col2:
-        st.subheader("Точки")
-        edited_points = st.data_editor(
-            points_df, num_rows="dynamic", use_container_width=True, key="points_editor",
-            column_config={
-                "Тип": st.column_config.SelectboxColumn(
-                    "Тип", options=["Бизнес", "Маркет"], required=True
-                )
-            }
+        # Сортируем по прибыли
+        result = result.sort_values("Прибыль", ascending=False)
+        
+        # Очищаем от нулевой прибыли, если нужно
+        result = result[result["Прибыль"] > 0]
+        
+        st.subheader("🏆 Самые выгодные предложения")
+        st.write("Здесь показан самый дешевый магазин для каждого предмета и ваша чистая прибыль.")
+        
+        # Подсветка зеленым/красным
+        def color_profit(val):
+            return 'background-color: #d4edda; color: #155724' if val > 0 else 'background-color: #f8d7da; color: #721c24'
+            
+        styled_result = result.style.map(color_profit, subset=["Прибыль"]).format(precision=0, thousands=" ")
+        
+        st.dataframe(styled_result, use_container_width=True, height=800)
+        
+        st.divider()
+        
+        # Кнопка скачивания
+        csv = result.to_csv().encode('utf-8-sig')
+        st.download_button(
+            label="📥 Скачать анализ в CSV",
+            data=csv,
+            file_name='best_deals.csv',
+            mime='text/csv',
         )
-        if st.button("💾 Сохранить точки"):
-            edited_points.to_csv(POINTS_FILE, index=False)
-            st.success("Список точек сохранён.")
-            st.rerun()
-
-# ============================================================
-# ВКЛАДКА 4: ВСЕ ЦЕНЫ
-# ============================================================
-with tab4:
-    st.header("📋 Все введённые цены")
-    st.write("Можно редактировать прямо в таблице (двойной клик) и сохранить.")
-    edited_prices = st.data_editor(prices_df, num_rows="dynamic", use_container_width=True, key="prices_editor")
-    if st.button("💾 Сохранить все цены"):
-        edited_prices.to_csv(PRICES_FILE, index=False)
-        st.success("Цены сохранены.")
-        st.rerun()
-
-    st.divider()
-    st.subheader("Очистка данных")
-    if st.button("🗑️ Удалить все цены (не справочники)"):
-        pd.DataFrame(columns=["Предмет", "Точка", "Цена"]).to_csv(PRICES_FILE, index=False)
-        st.success("Все цены удалены.")
-        st.rerun()
