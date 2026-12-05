@@ -5,7 +5,7 @@ import plotly.express as px
 import io
 
 # ==========================================
-# НАСТРОЙКА ДИЗАЙНА (CSS) - ОРИГИНАЛЬНЫЙ СТИЛЬ
+# НАСТРОЙКА ДИЗАЙНА (CSS) - ВАШ ОРИГИНАЛЬНЫЙ СТИЛЬ
 # ==========================================
 st.set_page_config(page_title="Majestic: Торговый Терминал", layout="wide")
 
@@ -145,11 +145,6 @@ st.markdown("""
         padding: 20px;
         box-shadow: 0 0 30px rgba(255, 0, 60, 0.2);
     }
-    
-    /* СТИЛИЗАЦИЯ СТАНДАРТНОГО СЛАЙДЕРА (чтобы вернуть старый вид) */
-    .stSlider > div > div > div > div {
-        background: #FF003C; /* Красный цвет для ползунка */
-    }
 </style>
 """, unsafe_allow_html=True)
 
@@ -176,7 +171,7 @@ with st.sidebar:
     st.markdown("### ⚙️ Параметры")
     trunk_capacity = st.number_input("Вместимость багажника (кг)", min_value=1.0, value=float(settings.get("trunk_capacity", 50.0)), step=1.0)
     
-    # --- ВОЗВРАТ СТАНДАРТНОГО СЛАЙДЕРА ---
+    # --- ОДИН СТАНДАРТНЫЙ СЛАЙДЕР ---
     market_share = st.slider(
         "Ваша доля рынка (%)", 
         min_value=1, 
@@ -184,7 +179,7 @@ with st.sidebar:
         value=int(settings.get("market_share", 20)), 
         step=1
     )
-    # ----------------------------------------
+    # ---------------------------------
     
     budget = st.number_input("Ваш бюджет на закупку ($)", min_value=0, value=int(settings.get("budget", 50000)), step=1000)
     st.info("Настройки сохраняются автоматически.")
