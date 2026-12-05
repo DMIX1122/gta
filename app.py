@@ -2,108 +2,113 @@ import streamlit as st
 import pandas as pd
 import os
 import plotly.express as px
-import plotly.graph_objects as go
 
 # ==========================================
-# НАСТРОЙКА ДИЗАЙНА (CSS)
+# НАСТРОЙКА ДИЗАЙНА (CSS) - MAJESTIC STYLE
 # ==========================================
-st.set_page_config(page_title="GTA 5 RP: Торговый Терминал", layout="wide")
+st.set_page_config(page_title="Majestic: Торговый Терминал", layout="wide")
 
 st.markdown("""
 <style>
-    /* Основной фон - глубокий черный с легким синим оттенком */
+    /* Основной фон - почти черный, как на сайте Majestic */
     .stApp {
-        background-color: #0A0E17;
+        background-color: #050505;
+        color: #E0E0E0;
     }
     
-    /* Стили для заголовков */
+    /* Заголовки */
     h1, h2, h3 {
         color: #FFFFFF !important;
-        font-family: 'Arial', sans-serif;
+        font-family: 'Impact', 'Arial Black', sans-serif;
         text-transform: uppercase;
-        letter-spacing: 1px;
+        letter-spacing: 2px;
+        text-shadow: 0 0 10px rgba(255, 0, 60, 0.5); /* Красное свечение */
     }
     
     /* Стили для вкладок */
     .stTabs [data-baseweb="tab-list"] {
-        gap: 10px;
-        background-color: #121824;
-        padding: 10px;
-        border-radius: 10px;
+        gap: 20px;
+        background-color: transparent;
+        border-bottom: 2px solid #333;
     }
     .stTabs [data-baseweb="tab"] {
         height: 50px;
-        background-color: #1A2333;
-        border-radius: 8px;
-        padding: 0 25px;
-        color: #A0AAB5;
-        font-weight: 600;
-        border: none;
+        background-color: transparent;
+        color: #888;
+        font-weight: 900;
+        font-size: 16px;
+        text-transform: uppercase;
+        padding: 0 20px;
     }
     .stTabs [aria-selected="true"] {
-        background-color: #2B3A55;
-        color: #00FFAA;
-        border-bottom: 2px solid #00FFAA;
+        color: #FF003C; /* Красный Majestic */
+        border-bottom: 3px solid #FF003C;
     }
     
     /* Стили для метрик (карточек с цифрами) */
     [data-testid="stMetric"] {
-        background-color: #121824;
-        border-radius: 12px;
+        background: linear-gradient(135deg, #1A0005 0%, #0A0A0A 100%);
+        border-radius: 10px;
         padding: 20px;
-        border-left: 4px solid #00FFAA;
-        box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+        border-left: 4px solid #FF003C;
+        box-shadow: 0 0 20px rgba(255, 0, 60, 0.1);
     }
     [data-testid="stMetricValue"] {
-        color: #00FFAA;
-        font-size: 32px;
-        font-weight: bold;
+        color: #FFFFFF;
+        font-size: 36px;
+        font-weight: 900;
     }
     [data-testid="stMetricLabel"] {
-        color: #A0AAB5;
+        color: #FF003C;
         font-size: 14px;
         text-transform: uppercase;
+        font-weight: bold;
     }
     
     /* Стили для кнопок */
     .stButton>button {
-        background: linear-gradient(90deg, #00FFAA, #00CC88);
-        color: #0A0E17;
-        border-radius: 8px;
+        background: linear-gradient(90deg, #FF003C, #CC0030);
+        color: #FFFFFF;
+        border-radius: 5px;
         font-weight: bold;
+        text-transform: uppercase;
         border: none;
         transition: 0.3s;
-        padding: 10px 20px;
+        box-shadow: 0 0 10px rgba(255, 0, 60, 0.5);
     }
     .stButton>button:hover {
-        background: linear-gradient(90deg, #00CC88, #00AA77);
-        color: #FFFFFF;
+        background: linear-gradient(90deg, #CC0030, #990020);
+        box-shadow: 0 0 20px rgba(255, 0, 60, 0.8);
         transform: scale(1.02);
     }
     
     /* Стили для полей ввода */
     .stTextArea textarea, .stNumberInput input, .stSelectbox select {
-        background-color: #121824 !important;
+        background-color: #0A0A0A !important;
         color: #FFFFFF !important;
-        border: 1px solid #2B3A55 !important;
-        border-radius: 8px !important;
+        border: 1px solid #333 !important;
+        border-radius: 5px !important;
+    }
+    .stTextArea textarea:focus, .stNumberInput input:focus {
+        border-color: #FF003C !important;
+        box-shadow: 0 0 5px rgba(255, 0, 60, 0.5) !important;
     }
     
-    /* Стили для таблиц */
+    /* Таблицы */
     [data-testid="stDataFrame"] {
-        border: 1px solid #2B3A55;
+        border: 1px solid #333;
         border-radius: 10px;
     }
     
-    /* Полоса сайдбара */
+    /* Сайдбар */
     [data-testid="stSidebar"] {
-        background-color: #0A0E17;
-        border-right: 1px solid #2B3A55;
+        background-color: #0A0A0A;
+        border-right: 1px solid #FF003C;
     }
 </style>
 """, unsafe_allow_html=True)
 
-st.title("🎮 GTA 5 RP: Торговый Терминал")
+st.title("🎮 Majestic: Торговый Терминал")
 st.markdown("---")
 
 # --- Файлы ---
@@ -253,7 +258,6 @@ with tab_analysis:
     df = st.session_state['df']
     shops_cols = [col for col in df.columns if col not in ["Маркет", "Вес 1 шт", "Спрос в день"]]
     
-    # Принудительно числовые данные
     df_numeric = df.copy()
     for col in df_numeric.columns:
         df_numeric[col] = pd.to_numeric(df_numeric[col], errors='coerce').fillna(0)
@@ -288,7 +292,6 @@ with tab_analysis:
         
         st.subheader("📊 Общая сводка (за день)")
         
-        # Красивые карточки метрик
         col1, col2, col3 = st.columns(3)
         with col1:
             st.metric("Потенциальная прибыль", f"{int(total_profit)} $")
@@ -332,12 +335,12 @@ with tab_charts:
                 orientation='h',
                 text="Прибыль в день",
                 color="Прибыль в день",
-                color_continuous_scale="Viridis"
+                color_continuous_scale="Reds" # Красная шкала
             )
             fig_bar.update_layout(
                 height=400,
-                plot_bgcolor="#0A0E17",
-                paper_bgcolor="#0A0E17",
+                plot_bgcolor="#050505",
+                paper_bgcolor="#050505",
                 font=dict(color="white"),
                 yaxis=dict(autorange="reversed"),
                 coloraxis_showscale=False
@@ -355,15 +358,16 @@ with tab_charts:
                 color="Прибыль в день",
                 hover_name="Предмет",
                 text="Предмет",
+                color_continuous_scale="Reds",
                 labels={"Прибыль с 1 шт": "Маржа с 1 шт ($)", "Реально продать в день": "Объем продаж (шт)"}
             )
             fig_scatter.update_layout(
                 height=500,
-                plot_bgcolor="#0A0E17",
-                paper_bgcolor="#0A0E17",
+                plot_bgcolor="#050505",
+                paper_bgcolor="#050505",
                 font=dict(color="white"),
-                xaxis=dict(gridcolor="#2B3A55"),
-                yaxis=dict(gridcolor="#2B3A55"),
+                xaxis=dict(gridcolor="#333"),
+                yaxis=dict(gridcolor="#333"),
                 coloraxis_showscale=False
             )
             fig_scatter.update_traces(textposition='top center', marker=dict(line=dict(width=1, color="white"), opacity=0.8))
