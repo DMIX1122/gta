@@ -6,13 +6,12 @@ from PIL import Image
 import io
 import re
 
-# Импортируем готовый компонент для вставки
 from streamlit_paste_button import paste_image_button as pbutton
 
 st.set_page_config(page_title="GTA 5 RP: Цены 24/7", layout="wide")
 st.title("📸 Распознавание 24/7 через Ctrl+V")
 
-# --- Данные (этот блок не менялся) ---
+# --- Данные (без изменений) ---
 if 'items' not in st.session_state:
     st.session_state['items'] = [
         "Набор отверток", "Скотч", "Рация", "Веревка", "Пачка сигарет", "Дверной замок", 
@@ -35,7 +34,7 @@ if 'df' not in st.session_state:
     cols = st.session_state['shops'] + ["Маркет", "Кол-во_в_наборе"]
     st.session_state['df'] = pd.DataFrame(0.0, index=st.session_state['items'], columns=cols)
     st.session_state['df']['Кол-во_в_наборе'] = 1.0
-
+    # Данные 9-ки
     data_9 = {
         "Набор отверток": 450, "Скотч": 230, "Рация": 3110, "Веревка": 250, "Пачка сигарет": 115, 
         "Дверной замок": 3803, "Пачка сигар Estancia": 425, "Бонг": 2000, "Зажигалка": 250, 
@@ -55,7 +54,6 @@ if 'df' not in st.session_state:
     for item, price in data_9.items():
         if item in st.session_state['df'].index:
             st.session_state['df'].loc[item, "24/7 №9"] = float(price)
-
     st.session_state['df'].loc["Пачка сигарет", "Кол-во_в_наборе"] = 12
     st.session_state['df'].loc["Пачка сигар Estancia", "Кол-во_в_наборе"] = 6
 
@@ -68,29 +66,43 @@ def parse_image_with_easyocr(image):
     try:
         reader = load_ocr()
         img_array = np.array(image)
-        results = reader.readtext(img_array, detail=0, paragraph=False)
+        # detail=1 возвращает координаты, текст и уверенность
+        results = reader.readtext(img_array, detail=1, paragraph=False)
+        
         parsed = {}
         current_name = None
-        for text in results:
+        
+        # Собираем весь распознанный текст в список для отладки
+        debug_texts = []
+
+        for (bbox, text, prob) in results:
             text = text.strip()
+            debug_texts.append(f"{text} (уверенность: {prob:.2f})")
+            
+            # Ищем цены: только цифры, возможно с пробелами или знаком $
             price_match = re.search(r'(\d[\d\s]*)\s*\$?', text)
-            if price_match and len(text) < 15:
+            
+            # Если текст похож на цену (короткий и состоит из цифр)
+            if price_match and len(text) < 15 and not re.search('[a-zA-Zа-яА-Я]', text):
                 price = int(price_match.group(1).replace(' ', ''))
                 if current_name:
                     parsed[current_name] = price
                     current_name = None
             else:
-                current_name = text
-        return parsed
+                # Если это не цена, значит это название предмета
+                # Убираем лишние символы по краям
+                current_name = text.strip(' .,;:!?')
+                
+        return parsed, debug_texts
     except Exception as e:
         st.error(f"Ошибка EasyOCR: {e}")
-        return {}
+        return {}, []
 
 # --- Вкладки ---
 tab_ai, tab_analysis = st.tabs(["📸 Вставка из буфера (Ctrl+V)", "📈 Анализ и Расчет"])
 
 # ============================================================
-# ВКЛАДКА 1: ВСТАВКА ИЗ БУФЕРА (ИСПРАВЛЕНА)
+# ВКЛАДКА 1: ВСТАВКА ИЗ БУФЕРА
 # ============================================================
 with tab_ai:
     st.header("Вставка скриншота из буфера обмена")
@@ -99,36 +111,47 @@ with tab_ai:
     
     shop_select = st.selectbox("В какой магазин загружаем данные?", st.session_state['shops'])
     
-    # Используем готовую библиотеку. Она возвращает объект PasteResult
     paste_result = pbutton("📋 Вставить скриншот из буфера")
     
-    # Если картинка вставлена (image_data не None)
     if paste_result.image_data is not None:
         image = paste_result.image_data
-        
         st.success("✅ Изображение успешно вставлено!")
         st.image(image, caption="Вставленный скриншот", width=500)
         
         if st.button("🚀 Распознать и сохранить", type="primary"):
             with st.spinner("EasyOCR читает цены..."):
-                parsed_data = parse_image_with_easyocr(image)
+                parsed_data, debug_texts = parse_image_with_easyocr(image)
+                
+                # --- БЛОК ОТЛАДКИ ---
+                with st.expander("🔍 Что увидела нейросеть (нажмите, чтобы раскрыть)"):
+                    st.write("Если здесь есть названия предметов, но они не сохранились, значит текст не совпал с базой.")
+                    st.text("\n".join(debug_texts))
+                # --------------------
+                
                 if parsed_data:
                     count = 0
                     for item_name, price in parsed_data.items():
                         matched_item = None
+                        # Нечеткий поиск: если хотя бы часть названия совпадает
                         for our_item in st.session_state['items']:
                             if our_item.lower() in item_name.lower() or item_name.lower() in our_item.lower():
                                 matched_item = our_item
                                 break
+                        
                         if matched_item:
                             st.session_state['df'].loc[matched_item, shop_select] = float(price)
                             count += 1
-                    st.success(f"Успешно сохранено {count} предметов в {shop_select}!")
+                    
+                    if count > 0:
+                        st.success(f"Успешно сохранено {count} предметов в {shop_select}!")
+                        st.rerun()
+                    else:
+                        st.warning("Распознал текст, но не смог сопоставить его с названиями предметов из базы. Посмотрите 'Что увидела нейросеть' выше.")
                 else:
-                    st.warning("Не удалось распознать цены.")
+                    st.warning("EasyOCR не нашел ни одной пары 'Название - Цена'. Попробуйте сделать скриншот крупнее.")
 
 # ============================================================
-# ВКЛАДКА 2: АНАЛИЗ (без изменений)
+# ВКЛАДКА 2: АНАЛИЗ
 # ============================================================
 with tab_analysis:
     st.header("📈 Анализ выгоды")
@@ -156,6 +179,7 @@ with tab_analysis:
 
     st.divider()
     st.subheader("🛠 Ручная корректировка")
+    st.write("Если ИИ ошибся или не нашел, поправьте данные в таблице ниже.")
     edited_df = st.data_editor(df, use_container_width=True, height=500, key="manual_editor")
     if not edited_df.equals(df):
         st.session_state['df'] = edited_df
