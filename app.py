@@ -7,13 +7,12 @@ import io
 import re
 import base64
 
-# Импортируем наш компонент
-from paste_component import st_paste_image
+from paste_component import st_paste_image # Импорт компонента
 
 st.set_page_config(page_title="GTA 5 RP: Цены 24/7", layout="wide")
 st.title("📸 Распознавание 24/7 через Ctrl+V")
 
-# --- Данные ---
+# ... (Блок с items, shops и df остается без изменений) ...
 if 'items' not in st.session_state:
     st.session_state['items'] = [
         "Набор отверток", "Скотч", "Рация", "Веревка", "Пачка сигарет", "Дверной замок", 
@@ -37,7 +36,6 @@ if 'df' not in st.session_state:
     st.session_state['df'] = pd.DataFrame(0.0, index=st.session_state['items'], columns=cols)
     st.session_state['df']['Кол-во_в_наборе'] = 1.0
 
-    # Данные 9-го магазина
     data_9 = {
         "Набор отверток": 450, "Скотч": 230, "Рация": 3110, "Веревка": 250, "Пачка сигарет": 115, 
         "Дверной замок": 3803, "Пачка сигар Estancia": 425, "Бонг": 2000, "Зажигалка": 250, 
@@ -46,7 +44,7 @@ if 'df' not in st.session_state:
         "Шоколад EgoChaser": 480, "Кабельная стяжка": 400, "SIM-карта": 2000, "Бинт медицинский": 900, 
         "Нож": 650, "Пустой мешок": 320, "Игральные кости": 1400, "Лотерейный билет": 10000, 
         "Заготовка под ключ": 2000, "Вейп": 1326, "Кальян": 2593, "Роза": 2000, "Мишка": 2000, 
-        "Парашют": 4500, "Гриль": 4000, "Семена картофеля": 250, "Семена картофеля": 250, 
+        "Парашют": 4500, "Гриль": 4000, "Семена картофеля": 250, "Семена капусты": 220, 
         "Семена тыквы": 360, "Семена кукурузы": 350, "Семена пшеницы": 200, "Семена банана": 650, 
         "Кошелек": 6275, "Dragy": 5238, "Огурец": 975, "Баклажан": 1005, "Свекла": 1003, 
         "Перец": 974, "Бутылка воды": 904, "Лук": 958, "Морковь": 1007, "Яблоко": 1004, 
@@ -61,7 +59,6 @@ if 'df' not in st.session_state:
     st.session_state['df'].loc["Пачка сигарет", "Кол-во_в_наборе"] = 12
     st.session_state['df'].loc["Пачка сигар Estancia", "Кол-во_в_наборе"] = 6
 
-# --- EasyOCR ---
 @st.cache_resource
 def load_ocr():
     return easyocr.Reader(['ru', 'en'], gpu=False)
@@ -71,10 +68,8 @@ def parse_image_with_easyocr(image):
         reader = load_ocr()
         img_array = np.array(image)
         results = reader.readtext(img_array, detail=0, paragraph=False)
-        
         parsed = {}
         current_name = None
-        
         for text in results:
             text = text.strip()
             price_match = re.search(r'(\d[\d\s]*)\s*\$?', text)
@@ -90,58 +85,42 @@ def parse_image_with_easyocr(image):
         st.error(f"Ошибка EasyOCR: {e}")
         return {}
 
-# --- Вкладки ---
 tab_ai, tab_analysis = st.tabs(["📸 Вставка из буфера (Ctrl+V)", "📈 Анализ и Расчет"])
 
-# ============================================================
-# ВКЛАДКА 1: ВСТАВКА ИЗ БУФЕРА
-# ============================================================
 with tab_ai:
     st.header("Вставка скриншота из буфера обмена")
-    st.write("1. Сделайте скриншот в игре (Print Screen).")
-    st.write("2. Нажмите на зеленую рамку ниже и нажмите **Ctrl+V** (или Cmd+V).")
-    
     shop_select = st.selectbox("В какой магазин загружаем данные?", st.session_state['shops'])
     
-    # Используем наш компонент
-    pasted_base64 = st_paste_image(key="paste_area")
+    # ВОТ ЗДЕСЬ ДОЛЖНО БЫТЬ БЕЗ KEY
+    pasted_base64 = st_paste_image()
 
-    # Если картинка вставлена
     if pasted_base64:
-        # Декодируем base64 в изображение
-        image_bytes = base64.b64decode(pasted_base64)
-        image = Image.open(io.BytesIO(image_bytes))
-        
-        st.success("✅ Изображение успешно вставлено!")
-        
-        # Показываем превью
-        st.image(image, caption="Вставленный скриншот", width=500)
-        
-        # Кнопка распознавания
-        if st.button("🚀 Распознать и сохранить", type="primary"):
-            with st.spinner("EasyOCR читает цены..."):
-                parsed_data = parse_image_with_easyocr(image)
-                
-                if parsed_data:
-                    count = 0
-                    for item_name, price in parsed_data.items():
-                        matched_item = None
-                        for our_item in st.session_state['items']:
-                            if our_item.lower() in item_name.lower() or item_name.lower() in our_item.lower():
-                                matched_item = our_item
-                                break
-                        
-                        if matched_item:
-                            st.session_state['df'].loc[matched_item, shop_select] = float(price)
-                            count += 1
-                    
-                    st.success(f"Успешно сохранено {count} предметов в {shop_select}!")
-                else:
-                    st.warning("Не удалось распознать цены.")
+        try:
+            image_bytes = base64.b64decode(pasted_base64)
+            image = Image.open(io.BytesIO(image_bytes))
+            st.success("✅ Изображение успешно вставлено!")
+            st.image(image, caption="Вставленный скриншот", width=500)
+            
+            if st.button("🚀 Распознать и сохранить", type="primary"):
+                with st.spinner("EasyOCR читает цены..."):
+                    parsed_data = parse_image_with_easyocr(image)
+                    if parsed_data:
+                        count = 0
+                        for item_name, price in parsed_data.items():
+                            matched_item = None
+                            for our_item in st.session_state['items']:
+                                if our_item.lower() in item_name.lower() or item_name.lower() in our_item.lower():
+                                    matched_item = our_item
+                                    break
+                            if matched_item:
+                                st.session_state['df'].loc[matched_item, shop_select] = float(price)
+                                count += 1
+                        st.success(f"Успешно сохранено {count} предметов в {shop_select}!")
+                    else:
+                        st.warning("Не удалось распознать цены.")
+        except Exception as e:
+            st.error(f"Ошибка при обработке картинки: {e}")
 
-# ============================================================
-# ВКЛАДКА 2: АНАЛИЗ
-# ============================================================
 with tab_analysis:
     st.header("📈 Анализ выгоды")
     df = st.session_state['df']
@@ -149,10 +128,8 @@ with tab_analysis:
     shops_df = df[shops_cols].replace(0, pd.NA)
     qty = df["Кол-во_в_наборе"].replace(0, 1)
     price_per_unit = shops_df.div(qty, axis=0)
-    
     min_prices = price_per_unit.min(axis=1)
     best_shop_idx = price_per_unit.idxmin(axis=1)
-    
     result = pd.DataFrame(index=df.index)
     result["Где купить"] = best_shop_idx
     result["Цена за 1 шт (Закупка)"] = min_prices
@@ -161,7 +138,7 @@ with tab_analysis:
     result = result.dropna()
     
     if result.empty:
-        st.warning("Пока нет данных.")
+        st.warning("Пока нет данных для анализа.")
     else:
         result = result.sort_values("Прибыль за 1 шт", ascending=False)
         result = result[result["Прибыль за 1 шт"] > 0]
@@ -170,7 +147,7 @@ with tab_analysis:
 
     st.divider()
     st.subheader("🛠 Ручная корректировка")
-    edited_df = st.data_editor(df, use_container_width=True, height=400, key="manual_editor")
+    edited_df = st.data_editor(df, use_container_width=True, height=500, key="manual_editor")
     if not edited_df.equals(df):
         st.session_state['df'] = edited_df
         st.rerun()
