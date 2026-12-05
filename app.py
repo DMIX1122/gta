@@ -5,7 +5,7 @@ import plotly.express as px
 import io
 
 # ==========================================
-# НАСТРОЙКА ДИЗАЙНА (CSS) - MAJESTIC STYLE V7
+# НАСТРОЙКА ДИЗАЙНА (CSS) - MAJESTIC STYLE V8
 # ==========================================
 st.set_page_config(page_title="Majestic: Торговый Терминал", layout="wide")
 
@@ -171,10 +171,7 @@ with st.sidebar:
     st.markdown("### ⚙️ Параметры")
     trunk_capacity = st.number_input("Вместимость багажника (кг)", min_value=1.0, value=float(settings.get("trunk_capacity", 50.0)), step=1.0)
     market_share = st.slider("Ваша доля рынка (%)", min_value=1, max_value=100, value=int(settings.get("market_share", 20)), step=1)
-    
-    # --- НОВОЕ ПОЛЕ: Бюджет ---
     budget = st.number_input("Ваш бюджет на закупку ($)", min_value=0, value=int(settings.get("budget", 50000)), step=1000)
-    
     st.info("Настройки сохраняются автоматически.")
 
 if (trunk_capacity != settings.get("trunk_capacity") or 
@@ -345,7 +342,6 @@ with tab_analysis:
         display_cols = ["Где купить", "Цена закупки", "Цена продажи (Маркет)", "Вес 1 шт", "Общий спрос в день", "Реально продать в день", "Прибыль в день"]
         st.dataframe(result[display_cols].style.format(precision=1), use_container_width=True)
         
-        # Экспорт в Excel
         output = io.BytesIO()
         with pd.ExcelWriter(output, engine='xlsxwriter') as writer:
             result[display_cols].to_excel(writer, sheet_name='Анализ', index=True)
@@ -364,19 +360,17 @@ with tab_analysis:
         st.warning("Нет прибыльных позиций.")
 
 # ==========================================
-# ВКЛАДКА 3: КОРЗИНА И РЕЙС (АВТО-СБОРКА С БЮДЖЕТОМ)
+# ВКЛАДКА 3: КОРЗИНА И РЕЙС (УЛУЧШЕННЫЙ ПЛАНИРОВЩИК)
 # ==========================================
 with tab_cart:
     st.header("Сборка рейса")
     
     col_shop, col_cart = st.columns([2, 1])
     
-    # --- ЛЕВАЯ КОЛОНКА: ВИТРИНА ---
     with col_shop:
         st.subheader("🔥 Рейтинг по ВЫРУЧКЕ В ДЕНЬ")
         
         if 'result' in locals() and not result.empty:
-            # График
             top_chart = result.sort_values("Прибыль в день", ascending=False).head(15).reset_index()
             top_chart.columns = ["Предмет"] + list(top_chart.columns[1:])
             
@@ -403,9 +397,7 @@ with tab_cart:
             
             st.divider()
             
-            # Витрина
             st.subheader("🛍️ Витрина (Топ-10)")
-            
             top_items = result.sort_values("Прибыль в день", ascending=False).head(10)
             
             for index, row in top_items.iterrows():
@@ -429,44 +421,32 @@ with tab_cart:
         else:
             st.warning("Нет данных для витрины.")
 
-    # --- ПРАВАЯ КОЛОНКА: КОРЗИНА ---
     with col_cart:
         st.markdown('<div class="cart-container">', unsafe_allow_html=True)
         st.subheader("🛒 Ваш багажник")
         
-        # --- Кнопка "Умный рейс" (С УЧЕТОМ БЮДЖЕТА) ---
-        if st.button("🤖 Авто-сборка лучшего рейса"):
+        # --- Авто-сборка с расчетом рейсов ---
+        if st.button("🤖 Авто-сборка лучших рейсов"):
             st.session_state['cart'] = {}
-            current_weight = 0.0
-            current_cost = 0.0
+            remaining_budget = budget
             
-            # Проходим по всем товарам от самого прибыльного к менее прибыльному
+            # Проходим по товарам от самого прибыльного к менее прибыльному
             for index, row in result.sort_values("Прибыль в день", ascending=False).iterrows():
-                if current_weight >= trunk_capacity or current_cost >= budget:
+                if remaining_budget <= 0:
                     break
-                
-                item_weight = row["Вес 1 шт"]
+                    
                 item_buy_price = row["Цена закупки"]
-                daily_demand = int(row["Реально продать в день"])
-                
-                if item_weight <= 0 or item_buy_price <= 0 or daily_demand <= 0:
+                if item_buy_price <= 0:
                     continue
                 
-                # Сколько можем купить по бюджету
-                max_by_budget = int((budget - current_cost) // item_buy_price)
+                # Сколько всего можем купить на оставшийся бюджет
+                max_by_budget = int(remaining_budget // item_buy_price)
                 
-                # Сколько влезет по весу
-                max_by_weight = int((trunk_capacity - current_weight) // item_weight)
-                
-                # Итоговое количество: минимум из бюджета, веса и спроса
-                qty_to_add = min(max_by_budget, max_by_weight, daily_demand)
-                
-                if qty_to_add > 0:
-                    st.session_state['cart'][index] = qty_to_add
-                    current_weight += qty_to_add * item_weight
-                    current_cost += qty_to_add * item_buy_price
+                if max_by_budget > 0:
+                    st.session_state['cart'][index] = max_by_budget
+                    remaining_budget -= max_by_budget * item_buy_price
                     
-            st.success(f"Идеальный рейс собран! Затраты: {int(current_cost)} $")
+            st.success(f"План закупок составлен! Остаток бюджета: {int(remaining_budget)} $")
             st.rerun()
             
         st.markdown("---")
@@ -475,6 +455,9 @@ with tab_cart:
             total_weight = 0
             total_profit = 0
             total_cost = 0
+            
+            # Считаем количество рейсов, если багажник переполнен
+            # (Упрощенно: считаем общий вес и делим на вместимость)
             
             for item, qty in list(st.session_state['cart'].items()):
                 if 'result' in locals() and item in result.index:
@@ -521,18 +504,17 @@ with tab_cart:
                     st.caption(f"{weight:.2f} кг | +{profit:.0f} $")
                     st.markdown("---")
             
-            st.subheader("Итого:")
-            st.markdown(f"**Вес:** {total_weight:.2f} / {trunk_capacity} кг")
+            st.subheader("Итого (все рейсы):")
+            st.markdown(f"**Общий вес:** {total_weight:.2f} кг")
             st.markdown(f"**Затраты:** {int(total_cost)} / {budget} $")
-            st.markdown(f"**Прибыль:** {int(total_profit)} $")
+            st.markdown(f"**Общая прибыль:** {int(total_profit)} $")
             
-            load_percent = min(total_weight / trunk_capacity, 1.0)
-            st.progress(load_percent)
+            # Расчет количества рейсов
+            trips_needed = total_weight / trunk_capacity
+            st.markdown(f"**Потребуется рейсов:** {trips_needed:.1f}")
             
-            if total_weight > trunk_capacity:
-                st.error("⚠️ Перегруз по весу!")
             if total_cost > budget:
-                st.error("⚠️ Недостаточно бюджета!")
+                st.error("⚠️ Вы превысили бюджет!")
             
             if st.button("🗑️ Очистить корзину"):
                 st.session_state['cart'] = {}
