@@ -2,9 +2,10 @@ import streamlit as st
 import pandas as pd
 import os
 import plotly.express as px
+import io
 
 # ==========================================
-# НАСТРОЙКА ДИЗАЙНА (CSS) - MAJESTIC STYLE V5
+# НАСТРОЙКА ДИЗАЙНА (CSS) - MAJESTIC STYLE V6
 # ==========================================
 st.set_page_config(page_title="Majestic: Торговый Терминал", layout="wide")
 
@@ -143,11 +144,6 @@ st.markdown("""
         border-radius: 15px;
         padding: 20px;
         box-shadow: 0 0 30px rgba(255, 0, 60, 0.2);
-    }
-    
-    /* Стилизация number_input в корзине */
-    .stNumberInput {
-        width: 100%;
     }
 </style>
 """, unsafe_allow_html=True)
@@ -343,13 +339,27 @@ with tab_analysis:
         display_cols = ["Где купить", "Цена закупки", "Цена продажи (Маркет)", "Вес 1 шт", "Общий спрос в день", "Реально продать в день", "Прибыль в день"]
         st.dataframe(result[display_cols].style.format(precision=1), use_container_width=True)
         
-        csv = result[display_cols].to_csv().encode('utf-8')
-        st.download_button("📥 Скачать отчет (CSV)", csv, "majestic_report.csv", "text/csv")
+        # --- Экспорт в Excel с подсветкой ---
+        output = io.BytesIO()
+        with pd.ExcelWriter(output, engine='xlsxwriter') as writer:
+            result[display_cols].to_excel(writer, sheet_name='Анализ', index=True)
+            workbook = writer.book
+            worksheet = writer.sheets['Анализ']
+            # Форматирование
+            money_fmt = workbook.add_format({'num_format': '$#,##0', 'bg_color': '#E6F4EA'})
+            worksheet.set_column('A:G', 15, money_fmt)
+        
+        st.download_button(
+            label="📥 Скачать отчет (Excel)",
+            data=output.getvalue(),
+            file_name="majestic_report.xlsx",
+            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        )
     else:
         st.warning("Нет прибыльных позиций.")
 
 # ==========================================
-# ВКЛАДКА 3: КОРЗИНА И РЕЙС
+# ВКЛАДКА 3: КОРЗИНА И РЕЙС (С АВТО-СБОРКОЙ)
 # ==========================================
 with tab_cart:
     st.header("Сборка рейса")
@@ -388,7 +398,7 @@ with tab_cart:
             
             st.divider()
             
-            # 2. Витрина (Сортировка по прибыли в день)
+            # 2. Витрина (Топ-10)
             st.subheader("🛍️ Витрина (Топ-10)")
             
             top_items = result.sort_values("Прибыль в день", ascending=False).head(10)
@@ -414,10 +424,32 @@ with tab_cart:
         else:
             st.warning("Нет данных для витрины.")
 
-    # --- ПРАВАЯ КОЛОНКА: КОРЗИНА (С ПОЛЕМ ВВОДА) ---
+    # --- ПРАВАЯ КОЛОНКА: КОРЗИНА ---
     with col_cart:
         st.markdown('<div class="cart-container">', unsafe_allow_html=True)
         st.subheader("🛒 Ваш багажник")
+        
+        # --- Кнопка "Умный рейс" ---
+        if st.button("🤖 Авто-сборка лучшего рейса"):
+            # Логика: берем товары по убыванию прибыли в день, пока не забьем багажник
+            st.session_state['cart'] = {}
+            current_weight = 0
+            for index, row in result.sort_values("Прибыль в день", ascending=False).iterrows():
+                available_weight = trunk_capacity - current_weight
+                if available_weight <= 0:
+                    break
+                
+                max_possible = int(available_weight / row["Вес 1 шт"]) if row["Вес 1 шт"] > 0 else 0
+                if max_possible > 0:
+                    # Ограничиваем дневным спросом
+                    qty_to_add = min(max_possible, int(row["Реально продать в день"]))
+                    if qty_to_add > 0:
+                        st.session_state['cart'][index] = qty_to_add
+                        current_weight += qty_to_add * row["Вес 1 шт"]
+            st.success("Идеальный рейс собран!")
+            st.rerun()
+            
+        st.markdown("---")
         
         if st.session_state['cart']:
             total_weight = 0
@@ -429,8 +461,6 @@ with tab_cart:
                     sell_price = result.loc[item, "Цена продажи (Маркет)"]
                     item_weight = result.loc[item, "Вес 1 шт"]
                     
-                    # Пересчет при вводе нового количества
-                    # Получаем текущее значение из состояния виджета
                     current_qty = st.number_input(
                         f"Кол-во: {item}", 
                         min_value=1, 
@@ -440,7 +470,6 @@ with tab_cart:
                         label_visibility="collapsed"
                     )
                     
-                    # Если изменили в поле ввода, обновляем корзину
                     if current_qty != qty:
                         st.session_state['cart'][item] = current_qty
                         st.rerun()
@@ -451,7 +480,6 @@ with tab_cart:
                     total_profit += profit
                     total_weight += weight
                     
-                    # Отображение строки с товаром
                     c1, c2, c3 = st.columns([2, 1, 1])
                     with c1:
                         st.markdown(f"**{item}**")
