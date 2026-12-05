@@ -213,7 +213,7 @@ with tab_input:
                     st.rerun()
 
 # ==========================================
-# ВКЛАДКА 2: АНАЛИЗ РЫНКА
+# ВКЛАДКА 2: АНАЛИЗ РЫНКА (С ФИЛЬТРАЦИЕЙ УБЫТКОВ)
 # ==========================================
 with tab_analysis:
     st.header("Анализ рынка")
@@ -245,8 +245,11 @@ with tab_analysis:
     
     result = result.dropna(subset=["Цена закупки", "Цена продажи (Маркет)"])
     
+    # --- ФИЛЬТРАЦИЯ УБЫТКОВ ---
+    result = result[result["Прибыль с 1 шт"] > 0]
+    result = result[result["Прибыль в день"] > 0]
+
     if not result.empty:
-        # Метрики
         total_profit = result["Прибыль в день"].sum()
         total_items = result["Реально продать в день"].sum()
         best_item = result.loc[result["Прибыль в день"].idxmax()] if not result.empty else None
@@ -263,7 +266,7 @@ with tab_analysis:
         display_cols = ["Где купить", "Цена закупки", "Цена продажи (Маркет)", "Вес 1 шт", "Общий спрос в день", "Реально продать в день", "Прибыль в день"]
         st.dataframe(result[display_cols].style.format(precision=1), use_container_width=True)
     else:
-        st.warning("Нет данных для анализа.")
+        st.warning("Нет прибыльных позиций. Проверьте цены (Маркет должен быть выше закупки).")
 
 # ==========================================
 # ВКЛАДКА 3: ГРАФИКИ
@@ -275,7 +278,6 @@ with tab_charts:
         plot_data = result[result["Прибыль в день"] > 0].copy()
         
         if not plot_data.empty:
-            # Принудительно превращаем нужные колонки в числа для графика
             numeric_cols = ["Прибыль с 1 шт", "Реально продать в день", "Прибыль в день"]
             for col in numeric_cols:
                 plot_data[col] = pd.to_numeric(plot_data[col], errors='coerce')
