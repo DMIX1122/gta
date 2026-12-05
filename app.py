@@ -4,8 +4,8 @@ import os
 import plotly.express as px
 import io
 
-# Импорт компонента слайдера из st-mui
-from st_mui import slider as mui_slider
+# Импорт плавного слайдера, который выглядит как родной
+from streamlit_super_slider import st_slider
 
 # ==========================================
 # НАСТРОЙКА ДИЗАЙНА (CSS) - ВАШ ОРИГИНАЛЬНЫЙ СТИЛЬ
@@ -174,17 +174,14 @@ with st.sidebar:
     st.markdown("### ⚙️ Параметры")
     trunk_capacity = st.number_input("Вместимость багажника (кг)", min_value=1.0, value=float(settings.get("trunk_capacity", 50.0)), step=1.0)
     
-    # --- ЗАМЕНА СЛАЙДЕРА НА MUI (плавный) ---
+    # --- ВОЗВРАТ К СТАРОМУ СЛАЙДЕРУ (НО БЕЗ БАГОВ) ---
     current_share = int(settings.get("market_share", 20))
-    market_share_result = mui_slider(
-        "Ваша доля рынка (%)",
-        value=current_share, # <--- ИСПРАВЛЕНО: передаем просто число, а не кортеж
+    market_share = st_slider(
         min_value=1,
         max_value=100,
-        step=1,
-        key="market_slider_mui"
+        default_value=current_share,
+        key="market_slider_super"
     )
-    market_share = market_share_result
     # ----------------------------------------
     
     budget = st.number_input("Ваш бюджет на закупку ($)", min_value=0, value=int(settings.get("budget", 50000)), step=1000)
