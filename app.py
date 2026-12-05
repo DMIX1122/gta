@@ -99,7 +99,7 @@ tab_shop, tab_market, tab_dumping, tab_analysis, tab_restore = st.tabs([
     "🏪 Ввод цен", 
     "🛒 Ввод Маркета",
     "📉 Умный Демпинг",
-    "🔥 Тепловая карта и Анализ",
+    "📊 Анализ и Графики",
     "📤 Восстановление базы"
 ])
 
@@ -202,15 +202,14 @@ with tab_dumping:
             st.info(f"Прибыль за штуку: **{int(suggested_profit)} $**")
 
 # ============================================================
-# ВКЛАДКА 4: ТЕПЛОВАЯ КАРТА И АНАЛИЗ (ИСПРАВЛЕННЫЙ ГРАФИК)
+# ВКЛАДКА 4: АНАЛИЗ И ГРАФИКИ
 # ============================================================
 with tab_analysis:
-    st.header("🔥 Анализ прибыльности")
+    st.header("📊 Анализ прибыльности")
     
     df = st.session_state['df']
     shops_cols = [col for col in df.columns if col not in ["Маркет", "Вес 1 шт", "Спрос в день"]]
     
-    # Принудительно делаем все числовые, чтобы избежать ошибок
     df_numeric = df.copy()
     for col in df_numeric.columns:
         df_numeric[col] = pd.to_numeric(df_numeric[col], errors='coerce').fillna(0)
@@ -237,63 +236,77 @@ with tab_analysis:
     if result.empty:
         st.warning("Нет данных для анализа.")
     else:
-        # Фильтруем только прибыльные позиции
         plot_data = result[result["Прибыль в день"] > 0].copy()
         
         if not plot_data.empty:
-            # Принудительно делаем числовые колонки числами
-            for col in ["Прибыль с 1 шт", "Реально продать в день", "Прибыль в день", "Вес 1 шт", "Цена закупки", "Цена продажи (Маркет)"]:
+            for col in ["Прибыль с 1 шт", "Реально продать в день", "Прибыль в день"]:
                 plot_data[col] = pd.to_numeric(plot_data[col], errors='coerce')
-
-            # Удаляем строки с NaN, чтобы график не падал
             plot_data = plot_data.dropna(subset=["Прибыль с 1 шт", "Реально продать в день", "Прибыль в день"])
             
-            # Сбрасываем индекс
-            plot_data = plot_data.reset_index().rename(columns={'index': 'Предмет'})
+            # Сортируем по прибыли и берем топ-10 для графика
+            top_data = plot_data.sort_values("Прибыль в день", ascending=False).head(10)
+            top_data = top_data.reset_index().rename(columns={'index': 'Предмет'})
+
+            # --- ГРАФИК 1: Столбчатая диаграмма (Топ-10 по прибыли) ---
+            st.subheader("🏆 Топ-10 самых прибыльных позиций")
+            fig_bar = px.bar(
+                top_data,
+                x="Прибыль в день",
+                y="Предмет",
+                orientation='h', # Горизонтальные столбцы (так удобнее читать названия)
+                text="Прибыль в день", # Подписи на столбцах
+                color="Прибыль в день",
+                color_continuous_scale="Viridis",
+                labels={"Прибыль в день": "Прибыль в день ($)", "Предмет": ""}
+            )
+            fig_bar.update_layout(
+                height=400,
+                plot_bgcolor="#111",
+                paper_bgcolor="#111",
+                font=dict(color="white"),
+                yaxis=dict(autorange="reversed"), # Чтобы самый прибыльный был сверху
+                coloraxis_showscale=False # Убираем лишнюю шкалу
+            )
+            fig_bar.update_traces(texttemplate='%{text:.0f} $', textposition='outside')
+            st.plotly_chart(fig_bar, use_container_width=True)
+
+            # --- ГРАФИК 2: Точечная диаграмма (Маржа vs Объем) ---
+            st.subheader("📊 Соотношение Маржи и Объема продаж")
+            st.write("Идеальные товары находятся в правом верхнем углу (высокая маржа и высокий спрос).")
             
-            # Строим график
-            fig = px.scatter(
-                plot_data,
+            fig_scatter = px.scatter(
+                top_data, # Используем тот же топ-10, чтобы не было каши
                 x="Прибыль с 1 шт",
                 y="Реально продать в день",
                 size="Прибыль в день",
-                color="Реально продать в день",
+                color="Прибыль в день",
                 hover_name="Предмет",
-                hover_data=["Где купить", "Цена закупки", "Цена продажи (Маркет)", "Вес 1 шт"],
-                color_continuous_scale=["#ff4b4b", "#ffa500", "#00ff00"],
+                text="Предмет", # Подписываем точки
                 labels={
                     "Прибыль с 1 шт": "Маржа с 1 шт ($)",
-                    "Реально продать в день": "Объем продаж в день (шт)",
-                    "Прибыль в день": "Прибыль в день ($)",
-                    "Где купить": "Магазин",
-                    "Цена закупки": "Закупка",
-                    "Цена продажи (Маркет)": "Продажа",
-                    "Вес 1 шт": "Вес (кг)"
-                },
-                title="Карта прибыльности: Маржа vs Объем"
+                    "Реально продать в день": "Объем продаж в день (шт)"
+                }
             )
-            
-            fig.update_layout(
-                height=600,
+            fig_scatter.update_layout(
+                height=500,
                 plot_bgcolor="#111",
                 paper_bgcolor="#111",
                 font=dict(color="white"),
                 xaxis=dict(gridcolor="#333"),
                 yaxis=dict(gridcolor="#333"),
-                coloraxis_colorbar=dict(title="Продаж (шт)")
+                coloraxis_showscale=False
             )
-            
-            fig.update_traces(
+            fig_scatter.update_traces(
+                textposition='top center',
                 marker=dict(line=dict(width=1, color="white"), opacity=0.8)
             )
+            st.plotly_chart(fig_scatter, use_container_width=True)
 
-            st.plotly_chart(fig, use_container_width=True)
-            st.info("💡 **Как читать:** По горизонтали — маржа с 1 шт, по вертикали — сколько штук вы продадите за день. Размер круга = ваша итоговая прибыль за день. Идеал — правый верхний угол.")
         else:
             st.warning("Все текущие позиции убыточны.")
 
     st.divider()
-    st.subheader("📊 Детальная таблица (Топ позиций)")
+    st.subheader("📋 Детальная таблица (все позиции)")
     if not result.empty:
         result = result.sort_values("Прибыль в день", ascending=False)
         result = result[result["Прибыль в день"] > 0]
