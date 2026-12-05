@@ -5,7 +5,7 @@ import plotly.express as px
 import io
 
 # ==========================================
-# НАСТРОЙКА ДИЗАЙНА (CSS) - MAJESTIC STYLE V8
+# НАСТРОЙКА ДИЗАЙНА (CSS) - MAJESTIC STYLE V9
 # ==========================================
 st.set_page_config(page_title="Majestic: Торговый Терминал", layout="wide")
 
@@ -360,7 +360,7 @@ with tab_analysis:
         st.warning("Нет прибыльных позиций.")
 
 # ==========================================
-# ВКЛАДКА 3: КОРЗИНА И РЕЙС (ИСПРАВЛЕННЫЙ ПЛАНИРОВЩИК)
+# ВКЛАДКА 3: КОРЗИНА И РЕЙС (ПЛАНИРОВЩИК РЕЙСОВ)
 # ==========================================
 with tab_cart:
     st.header("Сборка рейса")
@@ -423,14 +423,13 @@ with tab_cart:
 
     with col_cart:
         st.markdown('<div class="cart-container">', unsafe_allow_html=True)
-        st.subheader("🛒 Ваш багажник")
+        st.subheader("🛒 Планировщик рейсов")
         
         # --- АВТО-СБОРКА С УЧЕТОМ ДНЕВНОГО СПРОСА ---
         if st.button("🤖 Авто-сборка (по дневному спросу)"):
             st.session_state['cart'] = {}
             remaining_budget = budget
             
-            # Сортируем по прибыли в день (от лучших к худшим)
             sorted_result = result.sort_values("Прибыль в день", ascending=False)
             
             for index, row in sorted_result.iterrows():
@@ -443,7 +442,6 @@ with tab_cart:
                 if item_buy_price <= 0 or daily_demand <= 0:
                     continue
                 
-                # СКОЛЬКО КУПИТЬ: минимум из дневного спроса и того, что позволяет бюджет
                 max_by_budget = int(remaining_budget // item_buy_price)
                 qty_to_buy = min(daily_demand, max_by_budget)
                 
@@ -457,69 +455,86 @@ with tab_cart:
         st.markdown("---")
         
         if st.session_state['cart']:
-            total_weight = 0
-            total_profit = 0
-            total_cost = 0
-            
-            for item, qty in list(st.session_state['cart'].items()):
+            # --- РАСПРЕДЕЛЕНИЕ ПО РЕЙСАМ ---
+            # 1. Собираем общий список предметов (как (название, кол-во, вес, цена_закупки))
+            items_to_ship = []
+            for item, qty in st.session_state['cart'].items():
                 if 'result' in locals() and item in result.index:
-                    buy_price = result.loc[item, "Цена закупки"]
-                    sell_price = result.loc[item, "Цена продажи (Маркет)"]
-                    item_weight = result.loc[item, "Вес 1 шт"]
-                    
-                    current_qty = st.number_input(
-                        f"Кол-во: {item}", 
-                        min_value=1, 
-                        value=int(qty), 
-                        step=1, 
-                        key=f"qty_{item}",
-                        label_visibility="collapsed"
-                    )
-                    
-                    if current_qty != qty:
-                        st.session_state['cart'][item] = current_qty
-                        st.rerun()
-                    
-                    profit = (sell_price - buy_price) * current_qty
-                    weight = item_weight * current_qty
-                    cost = buy_price * current_qty
-                    
-                    total_profit += profit
-                    total_weight += weight
-                    total_cost += cost
-                    
-                    c1, c2, c3 = st.columns([2, 1, 1])
-                    with c1:
-                        st.markdown(f"**{item}**")
-                    with c2:
-                        if st.button("➖", key=f"minus_{item}"):
-                            if st.session_state['cart'][item] > 1:
-                                st.session_state['cart'][item] -= 1
-                            else:
-                                del st.session_state['cart'][item]
-                            st.rerun()
-                    with c3:
-                        if st.button("❌", key=f"del_{item}"):
-                            del st.session_state['cart'][item]
-                            st.rerun()
-                    
-                    st.caption(f"{weight:.2f} кг | +{profit:.0f} $")
-                    st.markdown("---")
+                    items_to_ship.append({
+                        "name": item,
+                        "qty": qty,
+                        "weight": result.loc[item, "Вес 1 шт"],
+                        "buy_price": result.loc[item, "Цена закупки"],
+                        "total_weight": result.loc[item, "Вес 1 шт"] * qty,
+                        "total_cost": result.loc[item, "Цена закупки"] * qty
+                    })
             
-            st.subheader("Итого:")
-            st.markdown(f"**Вес:** {total_weight:.2f} / {trunk_capacity} кг")
-            st.markdown(f"**Затраты:** {int(total_cost)} / {budget} $")
-            st.markdown(f"**Прибыль:** {int(total_profit)} $")
+            # 2. Сортируем по общему весу (чтобы сначала брать тяжелые вещи) или по выгоде
+            items_to_ship.sort(key=lambda x: x["total_weight"], reverse=True)
             
-            load_percent = min(total_weight / trunk_capacity, 1.0)
-            st.progress(load_percent)
+            # 3. Разбиваем на рейсы
+            trips = []
+            current_trip = []
+            current_weight = 0
             
-            if total_weight > trunk_capacity:
-                st.warning("⚠️ Багажник переполнен! Потребуется несколько рейсов.")
-            if total_cost > budget:
-                st.error("⚠️ Недостаточно бюджета!")
+            for item in items_to_ship:
+                # Если предмет сам весит больше багажника, кладем его в отдельный рейс (или обрезаем)
+                if item["weight"] > trunk_capacity:
+                    trips.append({"items": [item], "weight": item["total_weight"]})
+                    continue
+                    
+                if current_weight + item["total_weight"] <= trunk_capacity:
+                    current_trip.append(item)
+                    current_weight += item["total_weight"]
+                else:
+                    # Если не влезает, закрываем текущий рейс и начинаем новый
+                    if current_trip:
+                        trips.append({"items": current_trip, "weight": current_weight})
+                    current_trip = [item]
+                    current_weight = item["total_weight"]
             
-            if st.button("🗑️ Очистить корзину"):
+            if current_trip:
+                trips.append({"items": current_trip, "weight": current_weight})
+            
+            # --- ВЫВОД РЕЙСОВ В ВИДЕ ВКЛАДОК ---
+            st.subheader(f"📦 План рейсов: {len(trips)}")
+            
+            # Создаем вкладки для каждого рейса
+            trip_tabs = st.tabs([f"Рейс {i+1} ({trip['weight']:.1f} кг)" for i, trip in enumerate(trips)])
+            
+            total_all_cost = 0
+            total_all_profit = 0
+            
+            for i, (tab, trip) in enumerate(zip(trip_tabs, trips)):
+                with tab:
+                    st.markdown(f"**Вес рейса: {trip['weight']:.1f} / {trunk_capacity} кг**")
+                    
+                    trip_cost = 0
+                    trip_profit = 0
+                    
+                    for item in trip["items"]:
+                        buy_price = item["buy_price"]
+                        sell_price = result.loc[item["name"], "Цена продажи (Маркет)"]
+                        profit = (sell_price - buy_price) * item["qty"]
+                        
+                        trip_cost += item["total_cost"]
+                        trip_profit += profit
+                        
+                        st.markdown(f"**{item['name']}** — {item['qty']} шт.")
+                        st.caption(f"Вес: {item['total_weight']:.2f} кг | Закупка: {int(item['total_cost'])} $ | Прибыль: +{int(profit)} $")
+                        st.markdown("---")
+                        
+                    st.success(f"**Итого по рейсу:** Затраты: {int(trip_cost)} $ | Прибыль: {int(trip_profit)} $")
+                    
+                    total_all_cost += trip_cost
+                    total_all_profit += trip_profit
+            
+            st.divider()
+            st.markdown(f"### Общая сумма всех рейсов:")
+            st.markdown(f"**Затраты:** {int(total_all_cost)} $")
+            st.markdown(f"**Прибыль:** {int(total_all_profit)} $")
+            
+            if st.button("🗑️ Очистить все рейсы"):
                 st.session_state['cart'] = {}
                 st.rerun()
                 
