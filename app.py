@@ -144,6 +144,11 @@ st.markdown("""
         padding: 20px;
         box-shadow: 0 0 30px rgba(255, 0, 60, 0.2);
     }
+    
+    /* Стилизация number_input в корзине */
+    .stNumberInput {
+        width: 100%;
+    }
 </style>
 """, unsafe_allow_html=True)
 
@@ -344,7 +349,7 @@ with tab_analysis:
         st.warning("Нет прибыльных позиций.")
 
 # ==========================================
-# ВКЛАДКА 3: КОРЗИНА И РЕЙС (ИСПРАВЛЕНА СОРТИРОВКА)
+# ВКЛАДКА 3: КОРЗИНА И РЕЙС
 # ==========================================
 with tab_cart:
     st.header("Сборка рейса")
@@ -356,7 +361,7 @@ with tab_cart:
         st.subheader("🔥 Рейтинг по ВЫРУЧКЕ В ДЕНЬ")
         
         if 'result' in locals() and not result.empty:
-            # 1. Строим график Топ-15 по прибыли в день
+            # 1. График
             top_chart = result.sort_values("Прибыль в день", ascending=False).head(15).reset_index()
             top_chart.columns = ["Предмет"] + list(top_chart.columns[1:])
             
@@ -383,10 +388,9 @@ with tab_cart:
             
             st.divider()
             
-            # 2. Список Топ-10 с кнопками (СОРТИРОВКА ПО ПРИБЫЛИ В ДЕНЬ)
-            st.subheader("🛍️ Витрина (Топ-10 по выручке)")
+            # 2. Витрина (Сортировка по прибыли в день)
+            st.subheader("🛍️ Витрина (Топ-10)")
             
-            # --- ИСПРАВЛЕНИЕ: Сортируем по "Прибыль в день", а не по "Прибыль с 1 шт" ---
             top_items = result.sort_values("Прибыль в день", ascending=False).head(10)
             
             for index, row in top_items.iterrows():
@@ -410,7 +414,7 @@ with tab_cart:
         else:
             st.warning("Нет данных для витрины.")
 
-    # --- ПРАВАЯ КОЛОНКА: КОРЗИНА ---
+    # --- ПРАВАЯ КОЛОНКА: КОРЗИНА (С ПОЛЕМ ВВОДА) ---
     with col_cart:
         st.markdown('<div class="cart-container">', unsafe_allow_html=True)
         st.subheader("🛒 Ваш багажник")
@@ -425,20 +429,32 @@ with tab_cart:
                     sell_price = result.loc[item, "Цена продажи (Маркет)"]
                     item_weight = result.loc[item, "Вес 1 шт"]
                     
-                    profit = (sell_price - buy_price) * qty
-                    weight = item_weight * qty
+                    # Пересчет при вводе нового количества
+                    # Получаем текущее значение из состояния виджета
+                    current_qty = st.number_input(
+                        f"Кол-во: {item}", 
+                        min_value=1, 
+                        value=int(qty), 
+                        step=1, 
+                        key=f"qty_{item}",
+                        label_visibility="collapsed"
+                    )
+                    
+                    # Если изменили в поле ввода, обновляем корзину
+                    if current_qty != qty:
+                        st.session_state['cart'][item] = current_qty
+                        st.rerun()
+                    
+                    profit = (sell_price - buy_price) * current_qty
+                    weight = item_weight * current_qty
                     
                     total_profit += profit
                     total_weight += weight
                     
-                    st.markdown(f"**{item}** (x{qty})")
-                    st.caption(f"{weight:.2f} кг | +{profit:.0f} $")
-                    
-                    c1, c2, c3 = st.columns([1, 1, 1])
+                    # Отображение строки с товаром
+                    c1, c2, c3 = st.columns([2, 1, 1])
                     with c1:
-                        if st.button("➕", key=f"plus_{item}"):
-                            st.session_state['cart'][item] += 1
-                            st.rerun()
+                        st.markdown(f"**{item}**")
                     with c2:
                         if st.button("➖", key=f"minus_{item}"):
                             if st.session_state['cart'][item] > 1:
@@ -450,6 +466,8 @@ with tab_cart:
                         if st.button("❌", key=f"del_{item}"):
                             del st.session_state['cart'][item]
                             st.rerun()
+                    
+                    st.caption(f"{weight:.2f} кг | +{profit:.0f} $")
                     st.markdown("---")
             
             st.subheader("Итого:")
