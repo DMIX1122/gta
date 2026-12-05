@@ -225,10 +225,11 @@ def save_data():
 # ==========================================
 # ВКЛАДКИ
 # ==========================================
-tab_input, tab_analysis, tab_cart, tab_restore = st.tabs([
+tab_input, tab_analysis, tab_cart, tab_charts, tab_restore = st.tabs([
     "📥 Ввод данных", 
     "📈 Анализ рынка",
     "🛒 Сборка рейса",
+    "🏆 Графики",
     "⚙️ База данных"
 ])
 
@@ -285,7 +286,7 @@ with tab_input:
                     save_data(); st.success(f"Загружено {count} предметов!"); st.rerun()
 
 # ==========================================
-# ВКЛАДКА 2: АНАЛИЗ РЫНКА (ИСПРАВЛЕНО)
+# ВКЛАДКА 2: АНАЛИЗ РЫНКА
 # ==========================================
 with tab_analysis:
     st.header("Анализ рынка")
@@ -300,13 +301,11 @@ with tab_analysis:
     shops_df = df_numeric[shops_cols].replace(0, pd.NA)
     min_prices = shops_df.min(axis=1)
     
-    # --- ГЛАВНОЕ ИСПРАВЛЕНИЕ: Отбрасываем пустые строки перед поиском индекса ---
     valid_rows = shops_df.dropna(how='all')
     if not valid_rows.empty:
         best_shop_idx = valid_rows.idxmin(axis=1)
     else:
         best_shop_idx = pd.Series(index=shops_df.index, dtype='object')
-    # ----------------------------------------------------------------------------
     
     result = pd.DataFrame(index=df_numeric.index)
     result["Вес 1 шт"] = df_numeric["Вес 1 шт"]
@@ -315,8 +314,6 @@ with tab_analysis:
     result["Цена закупки"] = min_prices
     result["Цена продажи (Маркет)"] = df_numeric["Маркет"]
     result["Прибыль с 1 шт"] = result["Цена продажи (Маркет)"] - result["Цена закупки"]
-    
-    # Защита от деления на ноль
     result["Влезет в багажник (шт)"] = (trunk_capacity / result["Вес 1 шт"].replace(0, 1)).apply(lambda x: int(x) if pd.notnull(x) and x != float('inf') else 0)
     result["Ваш объем продаж (шт)"] = (result["Общий спрос в день"] * (market_share / 100)).apply(lambda x: int(x) if pd.notnull(x) else 0)
     result["Реально продать в день"] = result[["Влезет в багажник (шт)", "Ваш объем продаж (шт)"]].min(axis=1)
@@ -340,11 +337,14 @@ with tab_analysis:
         st.divider()
         display_cols = ["Где купить", "Цена закупки", "Цена продажи (Маркет)", "Вес 1 шт", "Общий спрос в день", "Реально продать в день", "Прибыль в день"]
         st.dataframe(result[display_cols].style.format(precision=1), use_container_width=True)
+        
+        csv = result[display_cols].to_csv().encode('utf-8')
+        st.download_button("📥 Скачать отчет (CSV)", csv, "majestic_report.csv", "text/csv")
     else:
-        st.warning("Нет прибыльных позиций. Проверьте цены (Маркет должен быть выше закупки).")
+        st.warning("Нет прибыльных позиций.")
 
 # ==========================================
-# ВКЛАДКА 3: КОРЗИНА И РЕЙС (ВИТРИНА)
+# ВКЛАДКА 3: КОРЗИНА И РЕЙС
 # ==========================================
 with tab_cart:
     st.header("Сборка рейса")
@@ -439,11 +439,81 @@ with tab_cart:
         st.markdown('</div>', unsafe_allow_html=True)
 
 # ==========================================
-# ВКЛАДКА 4: БАЗА ДАННЫХ
+# ВКЛАДКА 4: ГРАФИКИ
+# ==========================================
+with tab_charts:
+    st.header("Визуализация данных")
+    
+    if 'result' in locals() and not result.empty:
+        plot_data = result[result["Прибыль в день"] > 0].copy()
+        
+        if not plot_data.empty:
+            numeric_cols = ["Прибыль с 1 шт", "Реально продать в день", "Прибыль в день"]
+            for col in numeric_cols:
+                plot_data[col] = pd.to_numeric(plot_data[col], errors='coerce')
+            plot_data = plot_data.dropna(subset=numeric_cols)
+
+            top_data = plot_data.sort_values("Прибыль в день", ascending=False).head(10)
+            top_data = top_data.reset_index().rename(columns={'index': 'Предмет'})
+
+            # График 1: Бар-чарт
+            st.subheader("🏆 Топ-10 самых прибыльных позиций")
+            fig_bar = px.bar(
+                top_data,
+                x="Прибыль в день",
+                y="Предмет",
+                orientation='h',
+                text="Прибыль в день",
+                color="Прибыль в день",
+                color_continuous_scale="Reds"
+            )
+            fig_bar.update_layout(
+                height=400,
+                plot_bgcolor="#050505",
+                paper_bgcolor="#050505",
+                font=dict(color="white"),
+                yaxis=dict(autorange="reversed"),
+                coloraxis_showscale=False
+            )
+            fig_bar.update_traces(texttemplate='%{text:.0f} $', textposition='outside')
+            st.plotly_chart(fig_bar, use_container_width=True)
+
+            # График 2: Точки
+            st.subheader("📊 Соотношение Маржи и Объема")
+            fig_scatter = px.scatter(
+                top_data,
+                x="Прибыль с 1 шт",
+                y="Реально продать в день",
+                size="Прибыль в день",
+                color="Прибыль в день",
+                hover_name="Предмет",
+                text="Предмет",
+                color_continuous_scale="Reds",
+                labels={"Прибыль с 1 шт": "Маржа с 1 шт ($)", "Реально продать в день": "Объем продаж (шт)"}
+            )
+            fig_scatter.update_layout(
+                height=500,
+                plot_bgcolor="#050505",
+                paper_bgcolor="#050505",
+                font=dict(color="white"),
+                xaxis=dict(gridcolor="#333"),
+                yaxis=dict(gridcolor="#333"),
+                coloraxis_showscale=False
+            )
+            fig_scatter.update_traces(textposition='top center', marker=dict(line=dict(width=1, color="white"), opacity=0.8))
+            st.plotly_chart(fig_scatter, use_container_width=True)
+        else:
+            st.warning("Нет прибыльных позиций для графика.")
+    else:
+        st.warning("Сначала заполните данные на вкладке 'Анализ рынка'.")
+
+# ==========================================
+# ВКЛАДКА 5: БАЗА ДАННЫХ
 # ==========================================
 with tab_restore:
     st.header("⚙️ База данных")
     
+    st.subheader("Ручная корректировка")
     edited_df = st.data_editor(
         st.session_state['df'], 
         use_container_width=True, 
@@ -460,6 +530,7 @@ with tab_restore:
         st.rerun()
         
     st.divider()
+    st.subheader("Восстановление из файла")
     uploaded_file = st.file_uploader("Загрузите CSV", type="csv")
     if uploaded_file is not None:
         try:
