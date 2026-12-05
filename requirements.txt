@@ -3,3 +3,4 @@ pandas
 easyocr
 Pillow
 streamlit-paste-button
+plotly
