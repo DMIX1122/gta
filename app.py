@@ -39,6 +39,7 @@ def load_data():
     if os.path.exists(DATA_FILE):
         try:
             df = pd.read_csv(DATA_FILE, index_col=0)
+            # Проверка на наличие всех колонок
             if "Вес 1 шт" not in df.columns: df["Вес 1 шт"] = 1.0
             if "Спрос в день" not in df.columns: df["Спрос в день"] = 1.0
         except Exception:
@@ -61,7 +62,9 @@ def load_data():
 if 'df' not in st.session_state:
     st.session_state['df'] = load_data()
 
-def save_data(): st.session_state['df'].to_csv(DATA_FILE)
+# Универсальная функция сохранения
+def save_data():
+    st.session_state['df'].to_csv(DATA_FILE)
 
 # --- Вкладки ---
 tab_shop, tab_market, tab_dumping, tab_analysis = st.tabs([
@@ -78,6 +81,7 @@ with tab_shop:
     st.header("Ввод цен магазинов")
     shop_select = st.selectbox("Выберите магазин:", st.session_state['shops'], key="text_shop")
     text_data = st.text_area("Вставьте текст 'Название, Цена'", height=200, key="shop_text")
+    
     if st.button("🚀 Загрузить в магазин", type="primary"):
         if text_data:
             count = 0
@@ -95,7 +99,9 @@ with tab_shop:
                                     break
                         except ValueError: continue
             if count > 0:
-                save_data(); st.success(f"Загружено {count} предметов в {shop_select}!"); st.rerun()
+                save_data() # Сохраняем
+                st.success(f"Загружено {count} предметов в {shop_select}!")
+                st.rerun()
 
 # ============================================================
 # ВКЛАДКА 2: ВВОД ЦЕН МАРКЕТА
@@ -103,6 +109,7 @@ with tab_shop:
 with tab_market:
     st.header("Ввод цен Маркета")
     market_data = st.text_area("Вставьте текст 'Название, Цена'", height=200, key="market_text")
+    
     if st.button("🚀 Загрузить в Маркет", type="primary"):
         if market_data:
             count = 0
@@ -120,7 +127,9 @@ with tab_market:
                                     break
                         except ValueError: continue
             if count > 0:
-                save_data(); st.success(f"Загружено {count} предметов в Маркет!"); st.rerun()
+                save_data() # Сохраняем
+                st.success(f"Загружено {count} предметов в Маркет!")
+                st.rerun()
 
 # ============================================================
 # ВКЛАДКА 3: УМНЫЙ ДЕМПИНГ
@@ -139,7 +148,7 @@ with tab_dumping:
         current_market_price = df.loc[item_to_analyze, "Маркет"]
         
         if pd.isna(best_buy_price) or current_market_price == 0:
-            st.warning("Недостаточно данных. Заполните цену закупки в магазине и цену на маркете.")
+            st.warning("Недостаточно данных.")
         else:
             col1, col2, col3 = st.columns(3)
             col1.metric("Лучшая цена закупки", f"{int(best_buy_price)} $")
@@ -147,7 +156,6 @@ with tab_dumping:
             col3.metric("Текущая маржа", f"{int(current_market_price - best_buy_price)} $")
             
             st.divider()
-            
             st.subheader("Настройки вашей стратегии")
             col_a, col_b = st.columns(2)
             with col_a:
@@ -156,7 +164,6 @@ with tab_dumping:
                 aggression = st.slider("Агрессивность демпинга", min_value=1, max_value=20, value=5, step=1)
             
             suggested_price = current_market_price * (1 - (aggression / 100)) - (competitors * 5)
-            
             if suggested_price <= best_buy_price:
                 suggested_price = best_buy_price + 1
                 st.error("⚠️ Внимание! Рынок перенасыщен. Снижение цены до конкурентов сделает торговлю убыточной.")
@@ -196,21 +203,20 @@ with tab_analysis:
     result = result.dropna(subset=["Цена закупки", "Цена продажи (Маркет)"])
     
     if result.empty:
-        st.warning("Нет данных для построения карты.")
+        st.warning("Нет данных.")
     else:
         heatmap_data = result[result["Прибыль в день"] > 0].copy()
         
         if not heatmap_data.empty:
             heatmap_data = heatmap_data.sort_values("Прибыль в день", ascending=False).head(20)
             
-            # --- ИСПРАВЛЕНИЕ ДЛЯ ГРАФИКА ---
-            # Сбрасываем индекс, чтобы названия предметов стали обычным столбцом
+            # Готовим данные для графика
             heatmap_data = heatmap_data.reset_index()
             heatmap_data = heatmap_data.rename(columns={'index': 'Предмет'})
 
             fig = px.treemap(
                 heatmap_data, 
-                path=["Где купить", "Предмет"], # Теперь используем реальные названия столбцов
+                path=["Где купить", "Предмет"],
                 values="Прибыль в день",
                 color="Реально продать в день",
                 color_continuous_scale=["#ff4b4b", "#ffa500", "#00ff00"],
@@ -232,6 +238,7 @@ with tab_analysis:
 
     st.divider()
     st.subheader("🛠 Ручная корректировка (Веса и Спрос)")
+    # При изменении таблицы данные сохраняются
     edited_df = st.data_editor(
         st.session_state['df'], 
         use_container_width=True, 
@@ -242,7 +249,8 @@ with tab_analysis:
             "Спрос в день": st.column_config.NumberColumn("Общий спрос в день (шт)", min_value=0)
         }
     )
+    
     if not edited_df.equals(st.session_state['df']):
         st.session_state['df'] = edited_df
-        save_data()
+        save_data() # СОХРАНЯЕМ ИЗМЕНЕНИЯ ИЗ ТАБЛИЦЫ
         st.rerun()
