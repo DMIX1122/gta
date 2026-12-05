@@ -5,177 +5,170 @@ import plotly.express as px
 import io
 
 # ==========================================
-# НАСТРОЙКА ДИЗАЙНА (CSS) - MAJESTIC UI CLONE
+# НАСТРОЙКА ДИЗАЙНА (CSS) - NEON CYBERPUNK V10
 # ==========================================
-st.set_page_config(page_title="Majestic: Торговый Терминал", layout="wide")
+st.set_page_config(page_title="GTA 5 RP: Торговый Терминал", layout="wide")
 
 st.markdown("""
 <style>
-    /* Основной фон - глубокий черный, как в Majestic */
+    /* Основной фон - темный с легким фиолетовым свечением */
     .stApp {
-        background-color: #0b0b0b;
+        background: radial-gradient(circle at top right, #1A0B1A 0%, #050505 100%);
         color: #E0E0E0;
-        font-family: 'Roboto', 'Arial', sans-serif;
     }
     
-    /* Заголовки - строгие, капсом */
+    /* Заголовки с неоновым свечением */
     h1, h2, h3 {
         color: #FFFFFF !important;
-        font-family: 'Arial Black', Impact, sans-serif;
+        font-family: 'Impact', 'Arial Black', sans-serif;
         text-transform: uppercase;
-        letter-spacing: 1px;
-        margin-bottom: 20px;
-    }
-    h1 {
-        font-size: 2.5rem;
-        border-bottom: 2px solid #333;
-        padding-bottom: 10px;
+        letter-spacing: 2px;
+        text-shadow: 0 0 10px rgba(255, 0, 100, 0.5);
     }
     
-    /* Вкладки - как в меню Majestic */
+    /* Вкладки */
     .stTabs [data-baseweb="tab-list"] {
-        gap: 0px;
+        gap: 15px;
         background-color: transparent;
-        border-bottom: 1px solid #333;
+        border-bottom: 2px solid #333;
     }
     .stTabs [data-baseweb="tab"] {
-        height: 60px;
+        height: 50px;
         background-color: transparent;
         color: #888;
         font-weight: 900;
-        font-size: 14px;
+        font-size: 16px;
         text-transform: uppercase;
-        padding: 0 30px;
-        border-bottom: 3px solid transparent;
+        padding: 0 20px;
     }
     .stTabs [aria-selected="true"] {
-        color: #FFFFFF;
-        border-bottom: 3px solid #ff0055; /* Розовый Majestic */
+        color: #FF0055; /* Неоновый малиновый */
+        border-bottom: 3px solid #FF0055;
+        text-shadow: 0 0 15px #FF0055;
     }
     
-    /* Метрики (карточки с цифрами) - строгие черные блоки */
+    /* Метрики (карточки с цифрами) */
     [data-testid="stMetric"] {
-        background-color: #161616;
-        border-radius: 0px;
+        background: linear-gradient(135deg, #1A0B1A 0%, #0A0A0A 100%);
+        border-radius: 10px;
         padding: 20px;
         border: 1px solid #333;
-        border-left: 4px solid #ff0055;
+        border-left: 4px solid #00FFAA; /* Неоновый зеленый */
+        box-shadow: 0 0 15px rgba(0, 255, 170, 0.2);
     }
     [data-testid="stMetricValue"] {
-        color: #FFFFFF;
+        color: #00FFAA;
         font-size: 32px;
         font-weight: 900;
+        text-shadow: 0 0 10px rgba(0, 255, 170, 0.3);
     }
     [data-testid="stMetricLabel"] {
         color: #888;
         font-size: 12px;
         text-transform: uppercase;
         font-weight: bold;
-        letter-spacing: 1px;
     }
     
-    /* Кнопки - квадратные, с розовым акцентом (как "SANG" или "Купить день") */
+    /* Кнопки */
     .stButton>button {
-        background-color: #ff0055;
+        background: linear-gradient(90deg, #FF0055, #CC0044);
         color: #FFFFFF;
-        border-radius: 0px;
-        font-weight: 900;
+        border-radius: 5px;
+        font-weight: bold;
         text-transform: uppercase;
         border: none;
-        padding: 12px 20px;
-        transition: 0.2s;
+        transition: 0.3s;
+        box-shadow: 0 0 10px rgba(255, 0, 85, 0.5);
         width: 100%;
     }
     .stButton>button:hover {
-        background-color: #cc0044;
-        color: #FFFFFF;
+        background: linear-gradient(90deg, #CC0044, #990033);
+        box-shadow: 0 0 25px rgba(255, 0, 85, 0.9);
+        transform: scale(1.02);
     }
     
-    /* Поля ввода - темные, с тонкой рамкой */
+    /* Поля ввода */
     .stTextArea textarea, .stNumberInput input, .stSelectbox select {
-        background-color: #161616 !important;
+        background-color: #0A0A0A !important;
         color: #FFFFFF !important;
         border: 1px solid #333 !important;
-        border-radius: 0px !important;
+        border-radius: 5px !important;
     }
     
-    /* Сайдбар - черный */
+    /* Сайдбар */
     [data-testid="stSidebar"] {
-        background-color: #0b0b0b;
-        border-right: 1px solid #333;
+        background-color: #0A0A0A;
+        border-right: 1px solid #FF0055;
     }
     
     /* Прогресс-бар */
     .stProgress > div > div > div > div {
         background-image: none;
-        background-color: #ff0055;
+        background-color: #00FFAA;
     }
     
-    /* Карточки товаров (как в "Календаре" Majestic) */
+    /* Карточки товаров (Витрина) */
     .item-card {
-        background-color: #161616;
+        background-color: #121824;
         border: 1px solid #333;
-        border-left: 4px solid #ff0055;
+        border-radius: 10px;
         padding: 15px;
-        margin-bottom: 10px;
+        margin-bottom: 15px;
         transition: 0.2s;
+        box-shadow: 0 4px 6px rgba(0,0,0,0.3);
     }
     .item-card:hover {
-        background-color: #1f1f1f;
-        border-color: #ff0055;
+        border-color: #FF0055;
+        box-shadow: 0 0 20px rgba(255, 0, 85, 0.4);
+        transform: translateY(-2px);
     }
     .item-title {
         font-weight: bold;
-        font-size: 16px;
+        font-size: 18px;
         color: #FFF;
         text-transform: uppercase;
         margin-bottom: 5px;
     }
     .item-info {
         font-size: 13px;
-        color: #888;
+        color: #AAA;
         margin-bottom: 2px;
     }
     .item-profit {
-        font-size: 18px;
+        font-size: 20px;
         color: #00FFAA;
         font-weight: bold;
         margin-top: 10px;
-    }
-    
-    /* Контейнер для корзины */
-    .cart-container {
-        background-color: #111;
-        border: 1px solid #333;
-        padding: 20px;
+        text-shadow: 0 0 8px rgba(0, 255, 170, 0.4);
     }
     
     /* Стили для плана рейсов */
     .trip-header {
         color: #FFFFFF;
-        font-size: 18px;
+        font-size: 20px;
         font-weight: 900;
         text-transform: uppercase;
         margin-top: 20px;
         margin-bottom: 10px;
-        border-bottom: 1px solid #333;
+        border-bottom: 2px solid #FF0055;
         padding-bottom: 5px;
     }
     .trip-item {
-        background-color: #161616;
-        padding: 10px;
-        margin-bottom: 5px;
-        border-left: 3px solid #ff0055;
+        background-color: #121824;
+        padding: 12px;
+        margin-bottom: 8px;
+        border-left: 3px solid #00FFAA;
+        border-radius: 0 5px 5px 0;
     }
     .trip-item-shop {
-        color: #ff0055;
+        color: #FF0055;
         font-weight: bold;
         font-size: 14px;
     }
 </style>
 """, unsafe_allow_html=True)
 
-st.title("Majestic: Торговый Терминал")
+st.title("🎮 GTA 5 RP: Торговый Терминал")
 
 # --- Файлы ---
 DATA_FILE = "data.csv"
@@ -194,10 +187,11 @@ def save_settings(trunk_capacity, market_share, budget):
 settings = load_settings()
 
 with st.sidebar:
-    st.markdown("### ПАРАМЕТРЫ")
+    st.markdown("### ⚙️ ПАРАМЕТРЫ")
     trunk_capacity = st.number_input("Вместимость багажника (кг)", min_value=1.0, value=float(settings.get("trunk_capacity", 50.0)), step=1.0)
     market_share = st.slider("Доля рынка (%)", min_value=1, max_value=100, value=int(settings.get("market_share", 20)), step=1)
     budget = st.number_input("Бюджет на закупку ($)", min_value=0, value=int(settings.get("budget", 50000)), step=1000)
+    st.info("Настройки сохраняются автоматически.")
 
 if (trunk_capacity != settings.get("trunk_capacity") or 
     market_share != settings.get("market_share") or 
@@ -270,7 +264,7 @@ with tab_input:
     col1, col2 = st.columns(2)
     
     with col1:
-        st.subheader("МАГАЗИНЫ (ЗАКУПКА)")
+        st.subheader("🏪 МАГАЗИНЫ (ЗАКУПКА)")
         shop_select = st.selectbox("Выберите магазин:", st.session_state['shops'], key="shop_sel")
         shop_text = st.text_area("Вставьте текст 'Название, Цена'", height=250, key="shop_txt")
         if st.button("ЗАГРУЗИТЬ В МАГАЗИН", type="primary"):
@@ -293,7 +287,7 @@ with tab_input:
                     save_data(); st.success(f"Загружено {count} предметов!"); st.rerun()
 
     with col2:
-        st.subheader("МАРКЕТ (ПРОДАЖА)")
+        st.subheader("🛒 МАРКЕТ (ПРОДАЖА)")
         market_text = st.text_area("Вставьте текст 'Название, Цена'", height=250, key="market_txt")
         if st.button("ЗАГРУЗИТЬ В МАРКЕТ", type="primary"):
             if market_text:
@@ -370,7 +364,7 @@ with tab_analysis:
         st.warning("Нет прибыльных позиций.")
 
 # ==========================================
-# ВКЛАДКА 3: КОРЗИНА И РЕЙС (СТАРЫЙ ФОРМАТ + МАГАЗИНЫ)
+# ВКЛАДКА 3: КОРЗИНА И РЕЙС
 # ==========================================
 with tab_cart:
     st.header("Сборка рейса")
@@ -387,7 +381,7 @@ with tab_cart:
                 st.markdown(f"""
                 <div class="item-card">
                     <div class="item-title">{index}</div>
-                    <div class="item-info">Магазин: <span style="color: #ff0055;">{row['Где купить']}</span></div>
+                    <div class="item-info">Магазин: <span style="color: #FF0055;">{row['Где купить']}</span></div>
                     <div class="item-info">Закупка: {row['Цена закупки']}$ | Продажа: {row['Цена продажи (Маркет)']}$</div>
                     <div class="item-info">Можно продать: {int(row['Реально продать в день'])} шт/день</div>
                     <div class="item-profit">+{int(row['Прибыль в день'])} $ в день</div>
@@ -525,12 +519,12 @@ with tab_charts:
                 orientation='h',
                 text="Прибыль в день",
                 color="Прибыль в день",
-                color_continuous_scale=["#222", "#ff0055"] # Черный-розовый градиент
+                color_continuous_scale=["#222", "#FF0055"] # Черный-малиновый
             )
             fig_bar.update_layout(
                 height=600,
-                plot_bgcolor="#0b0b0b",
-                paper_bgcolor="#0b0b0b",
+                plot_bgcolor="#050505",
+                paper_bgcolor="#050505",
                 font=dict(color="white"),
                 yaxis=dict(autorange="reversed"),
                 coloraxis_showscale=False
