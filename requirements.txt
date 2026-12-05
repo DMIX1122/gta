@@ -6,3 +6,4 @@ streamlit-paste-button
 plotly
 xlsxwriter
 st-mui
+streamlit-super-slider
