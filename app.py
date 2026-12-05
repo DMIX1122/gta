@@ -2,6 +2,7 @@ import streamlit as st
 import pandas as pd
 import os
 import plotly.express as px
+import plotly.graph_objects as go
 
 # ==========================================
 # НАСТРОЙКА ДИЗАЙНА (CSS)
@@ -10,69 +11,100 @@ st.set_page_config(page_title="GTA 5 RP: Торговый Терминал", lay
 
 st.markdown("""
 <style>
-    /* Основной фон */
+    /* Основной фон - глубокий черный с легким синим оттенком */
     .stApp {
-        background-color: #0E1117;
+        background-color: #0A0E17;
+    }
+    
+    /* Стили для заголовков */
+    h1, h2, h3 {
+        color: #FFFFFF !important;
+        font-family: 'Arial', sans-serif;
+        text-transform: uppercase;
+        letter-spacing: 1px;
     }
     
     /* Стили для вкладок */
     .stTabs [data-baseweb="tab-list"] {
-        gap: 15px;
+        gap: 10px;
+        background-color: #121824;
+        padding: 10px;
+        border-radius: 10px;
     }
     .stTabs [data-baseweb="tab"] {
         height: 50px;
-        white-space: pre-wrap;
-        background-color: #1E232E;
+        background-color: #1A2333;
         border-radius: 8px;
-        padding: 10px 20px;
+        padding: 0 25px;
         color: #A0AAB5;
         font-weight: 600;
+        border: none;
     }
     .stTabs [aria-selected="true"] {
-        background-color: #2B313E;
-        color: #FFFFFF;
+        background-color: #2B3A55;
+        color: #00FFAA;
         border-bottom: 2px solid #00FFAA;
     }
     
-    /* Метрики */
+    /* Стили для метрик (карточек с цифрами) */
+    [data-testid="stMetric"] {
+        background-color: #121824;
+        border-radius: 12px;
+        padding: 20px;
+        border-left: 4px solid #00FFAA;
+        box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+    }
     [data-testid="stMetricValue"] {
         color: #00FFAA;
-        font-size: 28px;
+        font-size: 32px;
         font-weight: bold;
     }
     [data-testid="stMetricLabel"] {
         color: #A0AAB5;
         font-size: 14px;
+        text-transform: uppercase;
     }
     
-    /* Кнопки */
+    /* Стили для кнопок */
     .stButton>button {
-        background-color: #00FFAA;
-        color: #0E1117;
+        background: linear-gradient(90deg, #00FFAA, #00CC88);
+        color: #0A0E17;
         border-radius: 8px;
         font-weight: bold;
         border: none;
         transition: 0.3s;
+        padding: 10px 20px;
     }
     .stButton>button:hover {
-        background-color: #00CC88;
+        background: linear-gradient(90deg, #00CC88, #00AA77);
         color: #FFFFFF;
+        transform: scale(1.02);
     }
     
-    /* Таблицы */
-    [data-testid="stDataFrame"] {
-        border: 1px solid #2B313E;
-        border-radius: 8px;
-    }
-    
-    /* Заголовки */
-    h1, h2, h3 {
+    /* Стили для полей ввода */
+    .stTextArea textarea, .stNumberInput input, .stSelectbox select {
+        background-color: #121824 !important;
         color: #FFFFFF !important;
+        border: 1px solid #2B3A55 !important;
+        border-radius: 8px !important;
+    }
+    
+    /* Стили для таблиц */
+    [data-testid="stDataFrame"] {
+        border: 1px solid #2B3A55;
+        border-radius: 10px;
+    }
+    
+    /* Полоса сайдбара */
+    [data-testid="stSidebar"] {
+        background-color: #0A0E17;
+        border-right: 1px solid #2B3A55;
     }
 </style>
 """, unsafe_allow_html=True)
 
-st.title("💎 GTA 5 RP: Торговый Терминал")
+st.title("🎮 GTA 5 RP: Торговый Терминал")
+st.markdown("---")
 
 # --- Файлы ---
 DATA_FILE = "data.csv"
@@ -213,7 +245,7 @@ with tab_input:
                     st.rerun()
 
 # ==========================================
-# ВКЛАДКА 2: АНАЛИЗ РЫНКА (С ФИЛЬТРАЦИЕЙ УБЫТКОВ)
+# ВКЛАДКА 2: АНАЛИЗ РЫНКА
 # ==========================================
 with tab_analysis:
     st.header("Анализ рынка")
@@ -245,7 +277,7 @@ with tab_analysis:
     
     result = result.dropna(subset=["Цена закупки", "Цена продажи (Маркет)"])
     
-    # --- ФИЛЬТРАЦИЯ УБЫТКОВ ---
+    # Фильтрация убытков
     result = result[result["Прибыль с 1 шт"] > 0]
     result = result[result["Прибыль в день"] > 0]
 
@@ -255,11 +287,16 @@ with tab_analysis:
         best_item = result.loc[result["Прибыль в день"].idxmax()] if not result.empty else None
         
         st.subheader("📊 Общая сводка (за день)")
+        
+        # Красивые карточки метрик
         col1, col2, col3 = st.columns(3)
-        col1.metric("Потенциальная прибыль", f"{int(total_profit)} $")
-        col2.metric("Всего продаж (шт)", f"{int(total_items)}")
-        if best_item is not None:
-            col3.metric("Топ товар", f"{best_item.name}", f"{int(best_item['Прибыль в день'])} $")
+        with col1:
+            st.metric("Потенциальная прибыль", f"{int(total_profit)} $")
+        with col2:
+            st.metric("Всего продаж (шт)", f"{int(total_items)}")
+        with col3:
+            if best_item is not None:
+                st.metric("Топ товар", f"{best_item.name}", f"{int(best_item['Прибыль в день'])} $")
         
         st.divider()
         st.subheader("📋 Все выгодные позиции")
@@ -283,7 +320,6 @@ with tab_charts:
                 plot_data[col] = pd.to_numeric(plot_data[col], errors='coerce')
             plot_data = plot_data.dropna(subset=numeric_cols)
 
-            # Топ-10 для графиков
             top_data = plot_data.sort_values("Прибыль в день", ascending=False).head(10)
             top_data = top_data.reset_index().rename(columns={'index': 'Предмет'})
 
@@ -300,8 +336,8 @@ with tab_charts:
             )
             fig_bar.update_layout(
                 height=400,
-                plot_bgcolor="#111",
-                paper_bgcolor="#111",
+                plot_bgcolor="#0A0E17",
+                paper_bgcolor="#0A0E17",
                 font=dict(color="white"),
                 yaxis=dict(autorange="reversed"),
                 coloraxis_showscale=False
@@ -323,11 +359,11 @@ with tab_charts:
             )
             fig_scatter.update_layout(
                 height=500,
-                plot_bgcolor="#111",
-                paper_bgcolor="#111",
+                plot_bgcolor="#0A0E17",
+                paper_bgcolor="#0A0E17",
                 font=dict(color="white"),
-                xaxis=dict(gridcolor="#333"),
-                yaxis=dict(gridcolor="#333"),
+                xaxis=dict(gridcolor="#2B3A55"),
+                yaxis=dict(gridcolor="#2B3A55"),
                 coloraxis_showscale=False
             )
             fig_scatter.update_traces(textposition='top center', marker=dict(line=dict(width=1, color="white"), opacity=0.8))
