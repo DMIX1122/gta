@@ -1,9 +1,12 @@
 import streamlit as st
 import pandas as pd
 import re
+import os
 
 st.set_page_config(page_title="GTA 5 RP: Цены 24/7", layout="wide")
 st.title("📸 Ввод данных 24/7 и Анализ")
+
+DATA_FILE = "data.csv"
 
 # --- Инициализация данных ---
 if 'items' not in st.session_state:
@@ -24,19 +27,34 @@ if 'items' not in st.session_state:
 if 'shops' not in st.session_state:
     st.session_state['shops'] = [f"24/7 №{i}" for i in range(1, 23)]
 
+# Загрузка из файла, если он есть
 if 'df' not in st.session_state:
-    cols = st.session_state['shops'] + ["Маркет", "Кол-во_в_наборе"]
-    st.session_state['df'] = pd.DataFrame(0.0, index=st.session_state['items'], columns=cols)
-    st.session_state['df']['Кол-во_в_наборе'] = 1.0
+    if os.path.exists(DATA_FILE):
+        st.session_state['df'] = pd.read_csv(DATA_FILE, index_col=0)
+        # Восстанавливаем колонки, если файл был старым
+        for col in st.session_state['shops'] + ["Маркет", "Кол-во_в_наборе"]:
+            if col not in st.session_state['df'].columns:
+                st.session_state['df'][col] = 1.0 if col == "Кол-во_в_наборе" else 0.0
+    else:
+        # Создаем новую таблицу
+        cols = st.session_state['shops'] + ["Маркет", "Кол-во_в_наборе"]
+        st.session_state['df'] = pd.DataFrame(0.0, index=st.session_state['items'], columns=cols)
+        st.session_state['df']['Кол-во_в_наборе'] = 1.0
+        
+        # Заливаем данные 9-ки (для теста)
+        data_9 = {
+            "Набор отверток": 450, "Скотч": 230, "Рация": 3110, "Веревка": 250, "Пачка сигарет": 115, 
+            "Дверной замок": 3803, "Пачка сигар Estancia": 425, "Бонг": 2000
+        }
+        for item, price in data_9.items():
+            if item in st.session_state['df'].index:
+                st.session_state['df'].loc[item, "24/7 №9"] = float(price)
+        
+        st.session_state['df'].to_csv(DATA_FILE)
 
-    # Данные 9-ки (для примера)
-    data_9 = {
-        "Набор отверток": 450, "Скотч": 230, "Рация": 3110, "Веревка": 250, "Пачка сигарет": 115, 
-        "Дверной замок": 3803, "Пачка сигар Estancia": 425, "Бонг": 2000
-    }
-    for item, price in data_9.items():
-        if item in st.session_state['df'].index:
-            st.session_state['df'].loc[item, "24/7 №9"] = float(price)
+# Функция для сохранения
+def save_data():
+    st.session_state['df'].to_csv(DATA_FILE)
 
 # --- Вкладки ---
 tab_shop, tab_market, tab_analysis = st.tabs([
@@ -88,6 +106,7 @@ with tab_shop:
                             continue
             
             if count > 0:
+                save_data() # Сохраняем в файл
                 st.success(f"Успешно загружено {count} предметов в {shop_select}!")
                 st.rerun()
             else:
@@ -98,7 +117,6 @@ with tab_shop:
 # ============================================================
 with tab_market:
     st.header("Ввод цен на Маркетплейсе")
-    st.write("Введите цены, по которым предметы продаются на маркете (за 1 штуку).")
     
     market_data = st.text_area(
         "Вставьте сюда текст в формате 'Название, Цена'", 
@@ -135,6 +153,7 @@ with tab_market:
                             continue
             
             if count > 0:
+                save_data() # Сохраняем в файл
                 st.success(f"Успешно загружено {count} предметов в Маркет!")
                 st.rerun()
             else:
@@ -153,7 +172,6 @@ with tab_analysis:
     price_per_unit = shops_df.div(qty, axis=0)
     
     min_prices = price_per_unit.min(axis=1)
-    
     valid_rows = price_per_unit.dropna(how='all')
     best_shop_idx = valid_rows.idxmin(axis=1)
     
@@ -166,7 +184,7 @@ with tab_analysis:
     result = result.dropna()
     
     if result.empty:
-        st.warning("Пока нет данных для анализа. Введите цены в магазины и на маркет.")
+        st.warning("Пока нет данных для анализа.")
     else:
         result = result.sort_values("Прибыль за 1 шт", ascending=False)
         result = result[result["Прибыль за 1 шт"] > 0]
@@ -175,8 +193,10 @@ with tab_analysis:
 
     st.divider()
     st.subheader("🛠 Ручная корректировка (все данные)")
-    st.write("Здесь можно вручную поправить любые цены или указать количество в наборе.")
     edited_df = st.data_editor(df, use_container_width=True, height=500, key="manual_editor")
+    
+    # Если пользователь что-то изменил вручную, сохраняем
     if not edited_df.equals(df):
         st.session_state['df'] = edited_df
+        save_data() # Сохраняем в файл
         st.rerun()
