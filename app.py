@@ -5,11 +5,15 @@ import numpy as np
 from PIL import Image
 import io
 import re
+import base64
+
+# Импортируем наш компонент
+from paste_component import st_paste_image
 
 st.set_page_config(page_title="GTA 5 RP: Цены 24/7", layout="wide")
-st.title("📸 Локальное распознавание 24/7 (EasyOCR)")
+st.title("📸 Распознавание 24/7 через Ctrl+V")
 
-# --- Данные (оставляем как было) ---
+# --- Данные ---
 if 'items' not in st.session_state:
     st.session_state['items'] = [
         "Набор отверток", "Скотч", "Рация", "Веревка", "Пачка сигарет", "Дверной замок", 
@@ -42,7 +46,7 @@ if 'df' not in st.session_state:
         "Шоколад EgoChaser": 480, "Кабельная стяжка": 400, "SIM-карта": 2000, "Бинт медицинский": 900, 
         "Нож": 650, "Пустой мешок": 320, "Игральные кости": 1400, "Лотерейный билет": 10000, 
         "Заготовка под ключ": 2000, "Вейп": 1326, "Кальян": 2593, "Роза": 2000, "Мишка": 2000, 
-        "Парашют": 4500, "Гриль": 4000, "Семена картофеля": 250, "Семена капусты": 220, 
+        "Парашют": 4500, "Гриль": 4000, "Семена картофеля": 250, "Семена картофеля": 250, 
         "Семена тыквы": 360, "Семена кукурузы": 350, "Семена пшеницы": 200, "Семена банана": 650, 
         "Кошелек": 6275, "Dragy": 5238, "Огурец": 975, "Баклажан": 1005, "Свекла": 1003, 
         "Перец": 974, "Бутылка воды": 904, "Лук": 958, "Морковь": 1007, "Яблоко": 1004, 
@@ -57,63 +61,65 @@ if 'df' not in st.session_state:
     st.session_state['df'].loc["Пачка сигарет", "Кол-во_в_наборе"] = 12
     st.session_state['df'].loc["Пачка сигар Estancia", "Кол-во_в_наборе"] = 6
 
-# --- Инициализация EasyOCR (кешируем, чтобы не грузить модель каждый раз) ---
+# --- EasyOCR ---
 @st.cache_resource
 def load_ocr():
-    # Загружаем русский и английский языки
     return easyocr.Reader(['ru', 'en'], gpu=False)
 
-# --- Функция распознавания через EasyOCR ---
 def parse_image_with_easyocr(image):
     try:
         reader = load_ocr()
-        # Конвертируем PIL Image в numpy array (EasyOCR так работает)
         img_array = np.array(image)
-        
-        # Распознаем
         results = reader.readtext(img_array, detail=0, paragraph=False)
-        
-        # Результат — список строк. Нужно склеить и распарсить.
-        # Обычно строки идут парами: "Название", "Цена" (или "Цена $")
-        # Но EasyOCR может выдавать их вразнобой. Попробуем собрать пары.
         
         parsed = {}
         current_name = None
         
         for text in results:
             text = text.strip()
-            # Проверяем, является ли текст ценой (только цифры, возможно с $)
             price_match = re.search(r'(\d[\d\s]*)\s*\$?', text)
-            if price_match and len(text) < 15:  # Похоже на цену
+            if price_match and len(text) < 15:
                 price = int(price_match.group(1).replace(' ', ''))
                 if current_name:
                     parsed[current_name] = price
                     current_name = None
             else:
-                # Это, вероятно, название предмета
                 current_name = text
-        
         return parsed
     except Exception as e:
         st.error(f"Ошибка EasyOCR: {e}")
         return {}
 
 # --- Вкладки ---
-tab_ai, tab_analysis = st.tabs(["📸 Загрузка скриншотов (EasyOCR)", "📈 Анализ и Расчет"])
+tab_ai, tab_analysis = st.tabs(["📸 Вставка из буфера (Ctrl+V)", "📈 Анализ и Расчет"])
 
+# ============================================================
+# ВКЛАДКА 1: ВСТАВКА ИЗ БУФЕРА
+# ============================================================
 with tab_ai:
-    st.header("Распознавание магазина по скриншоту (локально)")
-    st.write("Загрузите скриншот, выберите магазин, и EasyOCR попытается распознать цены.")
+    st.header("Вставка скриншота из буфера обмена")
+    st.write("1. Сделайте скриншот в игре (Print Screen).")
+    st.write("2. Нажмите на зеленую рамку ниже и нажмите **Ctrl+V** (или Cmd+V).")
     
-    shop_select = st.selectbox("В какой магазин загружаем?", st.session_state['shops'])
-    uploaded_file = st.file_uploader("Загрузите скриншот магазина (png, jpg)", type=["png", "jpg", "jpeg"])
+    shop_select = st.selectbox("В какой магазин загружаем данные?", st.session_state['shops'])
     
-    if uploaded_file:
-        image = Image.open(uploaded_file)
-        st.image(image, caption="Загруженный скриншот", width=400)
+    # Используем наш компонент
+    pasted_base64 = st_paste_image(key="paste_area")
+
+    # Если картинка вставлена
+    if pasted_base64:
+        # Декодируем base64 в изображение
+        image_bytes = base64.b64decode(pasted_base64)
+        image = Image.open(io.BytesIO(image_bytes))
         
+        st.success("✅ Изображение успешно вставлено!")
+        
+        # Показываем превью
+        st.image(image, caption="Вставленный скриншот", width=500)
+        
+        # Кнопка распознавания
         if st.button("🚀 Распознать и сохранить", type="primary"):
-            with st.spinner("EasyOCR читает цены (может занять 10-20 секунд)..."):
+            with st.spinner("EasyOCR читает цены..."):
                 parsed_data = parse_image_with_easyocr(image)
                 
                 if parsed_data:
@@ -129,13 +135,13 @@ with tab_ai:
                             st.session_state['df'].loc[matched_item, shop_select] = float(price)
                             count += 1
                     
-                    st.success(f"Распознано {count} предметов в {shop_select}!")
+                    st.success(f"Успешно сохранено {count} предметов в {shop_select}!")
                 else:
-                    st.warning("Не удалось распознать. Попробуйте другой скриншот.")
-    
-    st.info("💡 EasyOCR может ошибаться в названиях. Всегда проверяйте результат в таблице ниже.")
+                    st.warning("Не удалось распознать цены.")
 
-# --- Блок анализа (без изменений) ---
+# ============================================================
+# ВКЛАДКА 2: АНАЛИЗ
+# ============================================================
 with tab_analysis:
     st.header("📈 Анализ выгоды")
     df = st.session_state['df']
@@ -164,7 +170,6 @@ with tab_analysis:
 
     st.divider()
     st.subheader("🛠 Ручная корректировка")
-    # (Здесь можно оставить старый код data_editor для ручной правки)
     edited_df = st.data_editor(df, use_container_width=True, height=400, key="manual_editor")
     if not edited_df.equals(df):
         st.session_state['df'] = edited_df
