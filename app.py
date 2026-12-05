@@ -100,20 +100,36 @@ with tab_analysis:
     st.header("📈 Анализ выгоды")
     df = st.session_state['df']
     shops_cols = st.session_state['shops']
+    
+    # 1. Берем только колонки магазинов и заменяем нули на NaN
     shops_df = df[shops_cols].replace(0, pd.NA)
+    
+    # 2. Делим на количество в наборе (если 0, ставим 1)
     qty = df["Кол-во_в_наборе"].replace(0, 1)
     price_per_unit = shops_df.div(qty, axis=0)
+    
+    # 3. Считаем минимум только для строк, где есть хотя бы одно число
+    # Метод min(axis=1) по умолчанию игнорирует NaN, поэтому это безопасно
     min_prices = price_per_unit.min(axis=1)
-    best_shop_idx = price_per_unit.idxmin(axis=1)
+    
+    # 4. Ищем магазин с минимальной ценой.
+    # Для этого используем idxmin, но оборачиваем в проверку:
+    # если в строке все NaN, idxmin выдаст ошибку. Поэтому считаем только для валидных строк.
+    valid_rows = price_per_unit.dropna(how='all')
+    best_shop_idx = valid_rows.idxmin(axis=1)
+    
+    # 5. Собираем результат
     result = pd.DataFrame(index=df.index)
     result["Где купить"] = best_shop_idx
     result["Цена за 1 шт (Закупка)"] = min_prices
     result["Цена за 1 шт (Маркет)"] = df["Маркет"]
     result["Прибыль за 1 шт"] = result["Цена за 1 шт (Маркет)"] - result["Цена за 1 шт (Закупка)"]
+    
+    # Убираем строки, где нет данных (либо нет цены в магазинах, либо нет цены на маркете)
     result = result.dropna()
     
     if result.empty:
-        st.warning("Пока нет данных для анализа.")
+        st.warning("Пока нет данных для анализа. Введите цены хотя бы в один магазин и на маркет.")
     else:
         result = result.sort_values("Прибыль за 1 шт", ascending=False)
         result = result[result["Прибыль за 1 шт"] > 0]
