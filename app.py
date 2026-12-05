@@ -144,7 +144,7 @@ def save_data():
     st.session_state['df'].to_csv(DATA_FILE)
 
 # ==========================================
-# ВКЛАДКИ (ЕДИНЫЙ БЛОК)
+# ВКЛАДКИ
 # ==========================================
 tab_input, tab_analysis, tab_charts, tab_restore = st.tabs([
     "📥 Ввод данных", 
@@ -275,6 +275,12 @@ with tab_charts:
         plot_data = result[result["Прибыль в день"] > 0].copy()
         
         if not plot_data.empty:
+            # Принудительно превращаем нужные колонки в числа для графика
+            numeric_cols = ["Прибыль с 1 шт", "Реально продать в день", "Прибыль в день"]
+            for col in numeric_cols:
+                plot_data[col] = pd.to_numeric(plot_data[col], errors='coerce')
+            plot_data = plot_data.dropna(subset=numeric_cols)
+
             # Топ-10 для графиков
             top_data = plot_data.sort_values("Прибыль в день", ascending=False).head(10)
             top_data = top_data.reset_index().rename(columns={'index': 'Предмет'})
@@ -326,6 +332,8 @@ with tab_charts:
             st.plotly_chart(fig_scatter, use_container_width=True)
         else:
             st.warning("Нет прибыльных позиций для графика.")
+    else:
+        st.warning("Сначала заполните данные на вкладке 'Анализ рынка'.")
 
 # ==========================================
 # ВКЛАДКА 4: БАЗА ДАННЫХ
