@@ -11,7 +11,7 @@ from streamlit_paste_button import paste_image_button as pbutton
 st.set_page_config(page_title="GTA 5 RP: Цены 24/7", layout="wide")
 st.title("📸 Распознавание 24/7 через Ctrl+V")
 
-# --- Данные (без изменений) ---
+# --- Данные (База предметов и магазинов) ---
 if 'items' not in st.session_state:
     st.session_state['items'] = [
         "Набор отверток", "Скотч", "Рация", "Веревка", "Пачка сигарет", "Дверной замок", 
@@ -34,7 +34,8 @@ if 'df' not in st.session_state:
     cols = st.session_state['shops'] + ["Маркет", "Кол-во_в_наборе"]
     st.session_state['df'] = pd.DataFrame(0.0, index=st.session_state['items'], columns=cols)
     st.session_state['df']['Кол-во_в_наборе'] = 1.0
-    # Данные 9-ки
+    
+    # Заранее заполняем 9-й магазин
     data_9 = {
         "Набор отверток": 450, "Скотч": 230, "Рация": 3110, "Веревка": 250, "Пачка сигарет": 115, 
         "Дверной замок": 3803, "Пачка сигар Estancia": 425, "Бонг": 2000, "Зажигалка": 250, 
@@ -54,6 +55,7 @@ if 'df' not in st.session_state:
     for item, price in data_9.items():
         if item in st.session_state['df'].index:
             st.session_state['df'].loc[item, "24/7 №9"] = float(price)
+
     st.session_state['df'].loc["Пачка сигарет", "Кол-во_в_наборе"] = 12
     st.session_state['df'].loc["Пачка сигар Estancia", "Кол-во_в_наборе"] = 6
 
@@ -66,32 +68,36 @@ def parse_image_with_easyocr(image):
     try:
         reader = load_ocr()
         img_array = np.array(image)
-        # detail=1 возвращает координаты, текст и уверенность
         results = reader.readtext(img_array, detail=1, paragraph=False)
+        
+        # Сортируем по вертикали, чтобы правильно сопоставить названия и цены
+        results.sort(key=lambda x: (x[0][0][1], x[0][0][0]))
         
         parsed = {}
         current_name = None
-        
-        # Собираем весь распознанный текст в список для отладки
         debug_texts = []
 
         for (bbox, text, prob) in results:
             text = text.strip()
             debug_texts.append(f"{text} (уверенность: {prob:.2f})")
             
-            # Ищем цены: только цифры, возможно с пробелами или знаком $
             price_match = re.search(r'(\d[\d\s]*)\s*\$?', text)
             
-            # Если текст похож на цену (короткий и состоит из цифр)
-            if price_match and len(text) < 15 and not re.search('[a-zA-Zа-яА-Я]', text):
+            # Улучшенная проверка на цену (короткая строка с цифрами)
+            is_price = False
+            if price_match and len(text) < 10:
+                if not re.search('[a-zA-Zа-яА-Я]{2,}', text):
+                    is_price = True
+
+            if is_price:
                 price = int(price_match.group(1).replace(' ', ''))
                 if current_name:
                     parsed[current_name] = price
                     current_name = None
             else:
-                # Если это не цена, значит это название предмета
-                # Убираем лишние символы по краям
-                current_name = text.strip(' .,;:!?')
+                # Отсеиваем длинные описания и системный текст
+                if len(text) < 25 and not any(ignore in text for ignore in ["Всё", "Продукты", "Электроника", "Инструменты", "Разное", "Поиск", "Выход", "ESC", "FPS", "RTT", "TX", "RX"]):
+                    current_name = text.strip(' .,;:!?')
                 
         return parsed, debug_texts
     except Exception as e:
@@ -132,7 +138,6 @@ with tab_ai:
                     count = 0
                     for item_name, price in parsed_data.items():
                         matched_item = None
-                        # Нечеткий поиск: если хотя бы часть названия совпадает
                         for our_item in st.session_state['items']:
                             if our_item.lower() in item_name.lower() or item_name.lower() in our_item.lower():
                                 matched_item = our_item
@@ -146,7 +151,7 @@ with tab_ai:
                         st.success(f"Успешно сохранено {count} предметов в {shop_select}!")
                         st.rerun()
                     else:
-                        st.warning("Распознал текст, но не смог сопоставить его с названиями предметов из базы. Посмотрите 'Что увидела нейросеть' выше.")
+                        st.warning("Распознал текст, но не смог сопоставить его с названиями. Посмотрите блок отладки выше.")
                 else:
                     st.warning("EasyOCR не нашел ни одной пары 'Название - Цена'. Попробуйте сделать скриншот крупнее.")
 
