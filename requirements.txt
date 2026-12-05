@@ -4,3 +4,4 @@ easyocr
 Pillow
 streamlit-paste-button
 plotly
+xlsxwriter
