@@ -7,146 +7,194 @@ import asyncio
 from mj_api import MajesticApi, Server
 
 # ==========================================
-# НАСТРОЙКА ДИЗАЙНА (CSS) - ОРИГИНАЛЬНЫЙ СТИЛЬ
+# НАСТРОЙКА ДИЗАЙНА (CSS) - MAJESTIC LANDING STYLE
 # ==========================================
-st.set_page_config(page_title="Majestic: Торговый Терминал", layout="wide")
+st.set_page_config(page_title="Majestic: Торговый Терминал", layout="wide", initial_sidebar_state="expanded")
 
-st.markdown("""
+# Фоновое изображение (замените URL на свое, если нужно)
+# Используем картинку ночного города с unsplash
+BG_URL = "https://images.unsplash.com/photo-1519501025264-65ba15a82390?q=80&w=1920&auto=format&fit=crop"
+
+st.markdown(f"""
 <style>
-    /* Основной фон */
-    .stApp {
-        background: radial-gradient(circle at top right, #1A0505 0%, #050505 100%);
+    /* Основной фон с картинкой и затемнением */
+    .stApp {{
+        background: linear-gradient(rgba(0, 0, 0, 0.8), rgba(0, 0, 0, 0.9)), url("{BG_URL}");
+        background-size: cover;
+        background-position: center;
+        background-attachment: fixed;
         color: #E0E0E0;
-    }
+    }}
     
     /* Заголовки */
-    h1, h2, h3 {
+    h1, h2, h3 {{
         color: #FFFFFF !important;
         font-family: 'Impact', 'Arial Black', sans-serif;
         text-transform: uppercase;
         letter-spacing: 2px;
         text-shadow: 0 0 15px rgba(255, 0, 60, 0.6);
-    }
+    }}
     
     /* Вкладки */
-    .stTabs [data-baseweb="tab-list"] {
-        gap: 15px;
-        background-color: transparent;
-        border-bottom: 2px solid #333;
-    }
-    .stTabs [data-baseweb="tab"] {
+    .stTabs [data-baseweb="tab-list"] {{
+        gap: 10px;
+        background-color: rgba(10, 10, 10, 0.8);
+        padding: 10px;
+        border-radius: 10px;
+        backdrop-filter: blur(10px);
+        border: 1px solid #333;
+    }}
+    .stTabs [data-baseweb="tab"] {{
         height: 50px;
         background-color: transparent;
         color: #888;
         font-weight: 900;
-        font-size: 16px;
+        font-size: 15px;
         text-transform: uppercase;
         padding: 0 20px;
-    }
-    .stTabs [aria-selected="true"] {
-        color: #FF003C;
-        border-bottom: 3px solid #FF003C;
-        text-shadow: 0 0 10px #FF003C;
-    }
+        border-radius: 5px;
+    }}
+    .stTabs [aria-selected="true"] {{
+        color: #FFFFFF;
+        background-color: #E50000;
+        box-shadow: 0 0 15px rgba(229, 0, 0, 0.5);
+    }}
     
     /* Метрики */
-    [data-testid="stMetric"] {
-        background: linear-gradient(135deg, #1A0005 0%, #0A0A0A 100%);
+    [data-testid="stMetric"] {{
+        background: rgba(17, 17, 17, 0.8);
+        backdrop-filter: blur(10px);
         border-radius: 10px;
         padding: 20px;
         border: 1px solid #333;
-        border-left: 4px solid #FF003C;
-        box-shadow: 0 0 20px rgba(255, 0, 60, 0.2);
-    }
-    [data-testid="stMetricValue"] {
+        border-left: 4px solid #E50000;
+    }}
+    [data-testid="stMetricValue"] {{
         color: #FFFFFF;
         font-size: 32px;
         font-weight: 900;
-    }
-    [data-testid="stMetricLabel"] {
-        color: #FF003C;
+    }}
+    [data-testid="stMetricLabel"] {{
+        color: #E50000;
         font-size: 12px;
         text-transform: uppercase;
         font-weight: bold;
-    }
+    }}
     
     /* Кнопки */
-    .stButton>button {
-        background: linear-gradient(90deg, #FF003C, #CC0030);
+    .stButton>button {{
+        background: linear-gradient(90deg, #E50000, #990000);
         color: #FFFFFF;
         border-radius: 5px;
         font-weight: bold;
         text-transform: uppercase;
         border: none;
         transition: 0.3s;
-        box-shadow: 0 0 10px rgba(255, 0, 60, 0.5);
+        box-shadow: 0 0 10px rgba(229, 0, 0, 0.3);
         width: 100%;
-    }
-    .stButton>button:hover {
-        background: linear-gradient(90deg, #CC0030, #990020);
-        box-shadow: 0 0 25px rgba(255, 0, 60, 0.9);
-        transform: scale(1.05);
-    }
+    }}
+    .stButton>button:hover {{
+        background: linear-gradient(90deg, #FF1A1A, #CC0000);
+        box-shadow: 0 0 25px rgba(229, 0, 0, 0.8);
+        transform: scale(1.02);
+    }}
     
     /* Поля ввода */
-    .stTextArea textarea, .stNumberInput input, .stSelectbox select {
-        background-color: #0A0A0A !important;
+    .stTextArea textarea, .stNumberInput input, .stSelectbox select {{
+        background-color: rgba(10, 10, 10, 0.8) !important;
         color: #FFFFFF !important;
         border: 1px solid #333 !important;
         border-radius: 5px !important;
-    }
+    }}
     
     /* Сайдбар */
-    [data-testid="stSidebar"] {
-        background-color: #0A0A0A;
-        border-right: 1px solid #FF003C;
-    }
+    [data-testid="stSidebar"] {{
+        background-color: rgba(5, 5, 5, 0.95);
+        border-right: 1px solid #E50000;
+        backdrop-filter: blur(10px);
+    }}
     
-    /* Прогресс-бар */
-    .stProgress > div > div > div > div {
-        background-image: linear-gradient(90deg, #FF003C, #FFAA00);
-    }
-    
-    /* Карточки товаров */
-    .item-card {
-        background-color: #121824;
+    /* Карточки товаров (Витрина) */
+    .item-card {{
+        background-color: rgba(17, 17, 17, 0.9);
         border: 1px solid #333;
+        border-left: 3px solid #E50000;
         border-radius: 10px;
         padding: 15px;
         margin-bottom: 15px;
         transition: 0.2s;
-        box-shadow: 0 4px 6px rgba(0,0,0,0.3);
-    }
-    .item-card:hover {
-        border-color: #FF003C;
-        box-shadow: 0 0 20px rgba(255, 0, 60, 0.4);
-    }
-    .item-title {
+        display: flex;
+        align-items: center;
+        gap: 15px;
+    }}
+    .item-card:hover {{
+        background-color: rgba(30, 30, 30, 0.9);
+        border-color: #E50000;
+        box-shadow: 0 0 20px rgba(229, 0, 0, 0.3);
+        transform: translateY(-2px);
+    }}
+    .item-image {{
+        width: 60px;
+        height: 60px;
+        object-fit: contain;
+        border-radius: 5px;
+        background: #000;
+    }}
+    .item-content {{
+        flex-grow: 1;
+    }}
+    .item-title {{
         font-weight: bold;
         font-size: 18px;
         color: #FFF;
         text-transform: uppercase;
         margin-bottom: 5px;
-    }
-    .item-info {
+    }}
+    .item-info {{
         font-size: 13px;
         color: #AAA;
         margin-bottom: 2px;
-    }
-    .item-profit {
+    }}
+    .item-profit {{
         font-size: 20px;
         color: #00FFAA;
         font-weight: bold;
-        margin-top: 10px;
-    }
-    /* Стили для контейнера корзины */
-    .cart-container {
-        background-color: #0A0A0A;
-        border: 2px solid #FF003C;
+        margin-top: 5px;
+    }}
+    
+    /* Контейнер корзины */
+    .cart-container {{
+        background-color: rgba(10, 10, 10, 0.9);
+        border: 2px solid #E50000;
         border-radius: 15px;
         padding: 20px;
-        box-shadow: 0 0 30px rgba(255, 0, 60, 0.2);
-    }
+        box-shadow: 0 0 30px rgba(229, 0, 0, 0.2);
+        backdrop-filter: blur(10px);
+    }}
+    
+    /* Стили для плана рейсов */
+    .trip-header {{
+        color: #FFFFFF;
+        font-size: 20px;
+        font-weight: 900;
+        text-transform: uppercase;
+        margin-top: 20px;
+        margin-bottom: 10px;
+        border-bottom: 2px solid #E50000;
+        padding-bottom: 5px;
+    }}
+    .trip-item {{
+        background-color: rgba(17, 17, 17, 0.9);
+        padding: 12px;
+        margin-bottom: 8px;
+        border-left: 3px solid #00FFAA;
+        border-radius: 0 5px 5px 0;
+    }}
+    .trip-item-shop {{
+        color: #E50000;
+        font-weight: bold;
+        font-size: 14px;
+    }}
 </style>
 """, unsafe_allow_html=True)
 
@@ -221,6 +269,12 @@ def save_data():
 
 def norm(s: str) -> str:
     return (str(s).lower().replace("ё", "е").replace("  ", " ").strip())
+
+# Функция для получения картинки (заглушка)
+def get_item_image(item_name):
+    # В реальности здесь можно сопоставлять названия с иконками
+    # Пока используем универсальную картинку или эмодзи
+    return "https://cdn-icons-png.flaticon.com/512/1170/1170678.png" # Коробка
 
 # --- САЙДБАР ---
 with st.sidebar:
@@ -452,7 +506,6 @@ with tab_api_test:
         hist_df = pd.read_csv(HISTORY_FILE)
         hist_df['Дата'] = pd.to_datetime(hist_df['Дата'])
         
-        # Выбор предмета для графика
         item_to_check = st.selectbox("Выберите предмет для просмотра динамики:", hist_df['Предмет'].unique())
         
         item_hist = hist_df[hist_df['Предмет'] == item_to_check].sort_values('Дата')
@@ -466,8 +519,8 @@ with tab_api_test:
             markers=True
         )
         fig.update_layout(
-            plot_bgcolor="#050505",
-            paper_bgcolor="#050505",
+            plot_bgcolor="rgba(0,0,0,0)",
+            paper_bgcolor="rgba(0,0,0,0)",
             font=dict(color="white"),
             xaxis=dict(gridcolor="#333"),
             yaxis=dict(gridcolor="#333"),
@@ -603,7 +656,7 @@ with tab_analysis:
         st.warning("Нет прибыльных позиций.")
 
 # ==========================================
-# ВКЛАДКА 3: КОРЗИНА И РЕЙС
+# ВКЛАДКА 3: КОРЗИНА И РЕЙС (С КАРТИНКАМИ)
 # ==========================================
 with tab_cart:
     st.header("Сборка рейса")
@@ -628,8 +681,8 @@ with tab_cart:
             )
             fig.update_layout(
                 height=400,
-                plot_bgcolor="#050505",
-                paper_bgcolor="#050505",
+                plot_bgcolor="rgba(0,0,0,0)",
+                paper_bgcolor="rgba(0,0,0,0)",
                 font=dict(color="white"),
                 yaxis=dict(autorange="reversed"),
                 coloraxis_showscale=False,
@@ -644,13 +697,19 @@ with tab_cart:
             top_items = result.sort_values("Прибыль в день", ascending=False).head(10)
             
             for index, row in top_items.iterrows():
+                # Получаем картинку (заглушку)
+                img_url = get_item_image(index)
+                
                 st.markdown(f"""
                 <div class="item-card">
-                    <div class="item-title">{index}</div>
-                    <div class="item-info">Магазин: {row['Где купить']}</div>
-                    <div class="item-info">Купить: {row['Цена закупки']}$ | Продать: {row['Цена продажи (Маркет)']}$</div>
-                    <div class="item-info">Можно продать: {int(row['Реально продать в день'])} шт/день</div>
-                    <div class="item-profit">+{int(row['Прибыль в день'])} $ в день</div>
+                    <img src="{img_url}" class="item-image" alt="{index}">
+                    <div class="item-content">
+                        <div class="item-title">{index}</div>
+                        <div class="item-info">Магазин: {row['Где купить']}</div>
+                        <div class="item-info">Купить: {row['Цена закупки']}$ | Продать: {row['Цена продажи (Маркет)']}$</div>
+                        <div class="item-info">Можно продать: {int(row['Реально продать в день'])} шт/день</div>
+                        <div class="item-profit">+{int(row['Прибыль в день'])} $ в день</div>
+                    </div>
                 </div>
                 """, unsafe_allow_html=True)
                 
@@ -823,8 +882,8 @@ with tab_charts:
             )
             fig_bar.update_layout(
                 height=800,
-                plot_bgcolor="#050505",
-                paper_bgcolor="#050505",
+                plot_bgcolor="rgba(0,0,0,0)",
+                paper_bgcolor="rgba(0,0,0,0)",
                 font=dict(color="white"),
                 yaxis=dict(autorange="reversed"),
                 coloraxis_showscale=False
