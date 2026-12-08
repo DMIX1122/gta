@@ -8,115 +8,130 @@ import urllib.parse
 from mj_api import MajesticApi, Server
 
 # ==========================================
-# НАСТРОЙКА ДИЗАЙНА (CSS) - MAJESTIC 1:1
+# НАСТРОЙКА ДИЗАЙНА (CSS) - MAJESTIC 1:1 (TAILWIND STYLE)
 # ==========================================
 st.set_page_config(page_title="Majestic: Торговый Терминал", layout="wide", initial_sidebar_state="expanded")
 
-# Подключаем шрифт Inter (как на сайте)
-st.markdown("""
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
-""", unsafe_allow_html=True)
-
 st.markdown("""
 <style>
-    /* Скрываем стандартный хедер и футер Streamlit */
+    /* Подключаем Proxima Nova (заглушка, если нет файла, используем системный) */
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+    :root {
+        --color-surface: #0b0b0b;
+        --color-foreground: #ffffff;
+        --color-accent: #FF0055;
+        --color-panel: #111111;
+        --color-card: #161616;
+        --color-border: #222222;
+        --color-muted: #888888;
+        --font-brand: 'Inter', sans-serif;
+        --spacing: 0.25rem;
+        --max-width: 1678px;
+    }
+
+    /* Основной фон и шрифт */
+    .stApp {
+        background-color: var(--color-surface);
+        color: var(--color-foreground);
+        font-family: var(--font-brand);
+    }
+
+    /* Ограничение ширины контента (как max-w-[1678px]) */
+    .block-container {
+        max-width: var(--max-width) !important;
+        padding-top: 1rem;
+        padding-bottom: 1rem;
+        padding-left: 1rem;
+        padding-right: 1rem;
+        margin: 0 auto;
+    }
+
+    /* Скрываем стандартный хедер Streamlit */
     #MainMenu {visibility: hidden;}
     header {visibility: hidden;}
     footer {visibility: hidden;}
-    
-    /* Основной фон - очень темный */
-    .stApp {
-        background-color: #0b0b0b;
-        color: #ffffff;
-        font-family: 'Inter', sans-serif;
+
+    /* Скроллбар как на сайте */
+    ::-webkit-scrollbar {
+        width: 5px;
+        height: 0;
     }
-    
-    /* Контейнер */
-    .block-container {
-        padding-top: 2rem;
-        padding-bottom: 2rem;
-        max-width: 100% !important;
-        padding-left: 3rem;
-        padding-right: 3rem;
+    ::-webkit-scrollbar-thumb {
+        background-color: #babac08c;
+        border-radius: 16px;
     }
-    
-    /* Заголовки */
-    h1, h2, h3 {
-        font-family: 'Inter', sans-serif;
-        font-weight: 800;
-        color: #ffffff !important;
+    ::-webkit-scrollbar-track {
+        background: transparent;
     }
-    h1 { font-size: 24px; }
-    
-    /* Левое меню (Сайдбар) */
+
+    /* Сайдбар */
     [data-testid="stSidebar"] {
-        background-color: #111111;
-        border-right: 1px solid #222;
+        background-color: var(--color-panel);
+        border-right: 1px solid var(--color-border);
     }
-    
-    /* Элементы навигации в сайдбаре */
+
+    /* Элементы навигации */
     .nav-item {
         display: flex;
         align-items: center;
-        padding: 12px 20px;
-        color: #888;
+        padding: 12px 16px;
+        color: var(--color-muted);
         font-size: 14px;
         font-weight: 600;
         text-transform: uppercase;
-        cursor: pointer;
+        text-decoration: none;
         border-left: 3px solid transparent;
         transition: 0.2s;
     }
     .nav-item:hover {
-        color: #fff;
-        background-color: #1a1a1a;
+        color: var(--color-foreground);
+        background-color: rgba(255,255,255,0.05);
     }
     .nav-item.active {
-        color: #fff;
-        border-left-color: #FF0055; /* Розовый акцент */
-        background-color: #161616;
+        color: var(--color-foreground);
+        border-left-color: var(--color-accent);
+        background-color: var(--color-card);
     }
-    
-    /* Карточки (как на скрине) */
+
+    /* Карточки */
     .maj-card {
-        background-color: #161616;
-        border-radius: 6px;
+        background-color: var(--color-card);
+        border-radius: 10px;
         padding: 20px;
-        margin-bottom: 15px;
+        margin-bottom: 16px;
         border: 1px solid transparent;
         transition: 0.2s;
     }
     .maj-card:hover {
-        border-color: #333;
+        border-color: var(--color-border);
     }
     .maj-card-title {
-        color: #888;
-        font-size: 11px;
-        font-weight: 700;
+        color: var(--color-muted);
+        font-size: 12px;
+        font-weight: 600;
         text-transform: uppercase;
         letter-spacing: 0.5px;
         margin-bottom: 8px;
     }
     .maj-card-value {
-        color: #fff;
+        color: var(--color-foreground);
         font-size: 24px;
-        font-weight: 800;
+        font-weight: 700;
         margin-bottom: 4px;
     }
     .maj-card-sub {
-        color: #555;
+        color: var(--color-muted);
         font-size: 13px;
-        font-weight: 600;
     }
-    
+
     /* Кнопки */
     .stButton>button {
-        background-color: #FF0055;
-        color: #FFFFFF;
-        border-radius: 4px;
+        background-color: var(--color-accent);
+        color: #fff;
+        border-radius: 6px;
         font-weight: 700;
-        font-family: 'Inter', sans-serif;
-        font-size: 14px;
+        font-size: 13px;
         text-transform: uppercase;
         border: none;
         padding: 10px 20px;
@@ -124,65 +139,40 @@ st.markdown("""
         width: 100%;
     }
     .stButton>button:hover {
-        background-color: #D40046;
-        color: #FFFFFF;
+        filter: brightness(1.1);
     }
-    
+
     /* Поля ввода */
     .stTextArea textarea, .stNumberInput input, .stSelectbox select {
-        background-color: #161616 !important;
-        color: #ffffff !important;
-        border: 1px solid #333 !important;
-        border-radius: 4px !important;
-        font-family: 'Inter', sans-serif;
+        background-color: var(--color-card) !important;
+        color: var(--color-foreground) !important;
+        border: 1px solid var(--color-border) !important;
+        border-radius: 6px !important;
+        font-family: var(--font-brand);
     }
-    
-    /* Вкладки (скрываем стандартные, будем использовать свои) */
-    .stTabs [data-baseweb="tab-list"] { display: none; }
-    .stTabs [data-baseweb="tab-panel"] { padding: 0; }
-    
+
     /* Таблицы */
     [data-testid="stDataFrame"] {
-        border: 1px solid #222;
+        border: 1px solid var(--color-border);
         border-radius: 6px;
-        background-color: #161616;
+        background-color: var(--color-card);
     }
-    
-    /* Кастомный заголовок профиля */
-    .profile-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-bottom: 30px;
-        padding-bottom: 20px;
-        border-bottom: 1px solid #222;
-    }
-    .profile-name {
-        font-size: 28px;
-        font-weight: 800;
-        color: #fff;
-    }
-    .profile-id {
-        color: #666;
-        font-size: 16px;
-        margin-left: 10px;
-    }
-    .top-balance {
-        background-color: #FF0055;
-        color: #fff;
-        padding: 8px 16px;
-        border-radius: 4px;
+
+    /* Заголовки */
+    h1, h2, h3 {
+        color: var(--color-foreground) !important;
+        font-family: var(--font-brand);
         font-weight: 700;
-        font-size: 14px;
     }
 </style>
 """, unsafe_allow_html=True)
 
-# --- Инициализация данных (без изменений) ---
+# --- Файлы ---
 DATA_FILE = "data.csv"
 SETTINGS_FILE = "settings.csv"
 HISTORY_FILE = "price_history.csv"
 
+# --- Инициализация ---
 def load_settings():
     if os.path.exists(SETTINGS_FILE):
         try: return pd.read_csv(SETTINGS_FILE).iloc[0].to_dict()
@@ -243,15 +233,15 @@ def get_item_image(item_name):
     encoded = urllib.parse.quote(initials)
     return f"https://ui-avatars.com/api/?name={encoded}&background=1E232E&color=E50000&size=128&bold=true&font-size=0.45"
 
-# --- ЛЕВОЕ МЕНЮ (САЙДБАР) ---
+# --- САЙДБАР (ЛЕВОЕ МЕНЮ) ---
 with st.sidebar:
     st.markdown("""
-    <div style="padding: 20px; margin-bottom: 20px;">
-        <div style="font-family: 'Arial Black'; font-size: 24px; color: #fff; letter-spacing: 1px;">MAJESTIC</div>
+    <div style="padding: 20px 0; margin-bottom: 20px;">
+        <div style="font-family: 'Inter'; font-size: 24px; font-weight: 900; color: #fff; letter-spacing: 1px;">MAJESTIC</div>
     </div>
     """, unsafe_allow_html=True)
     
-    # Навигация
+    # Навигация (эмуляция)
     page = st.radio("Навигация", ["Основное", "Анализ рынка", "Сборка рейса", "Графики", "База данных", "API"], label_visibility="collapsed")
     
     st.markdown("---")
@@ -313,19 +303,21 @@ with st.sidebar:
 # ==========================================
 # ОСНОВНОЙ КОНТЕНТ
 # ==========================================
+
+# Заголовок профиля (как на скрине)
 st.markdown(f"""
-<div class="profile-header">
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; padding-bottom: 20px; border-bottom: 1px solid var(--color-border);">
     <div>
-        <span class="profile-name">Торговый Терминал</span>
-        <span class="profile-id">#GTA5RP</span>
+        <span style="font-size: 28px; font-weight: 700; color: #fff;">Торговый Терминал</span>
+        <span style="color: var(--color-muted); font-size: 16px; margin-left: 10px;">#GTA5RP</span>
     </div>
-    <div class="top-balance">
+    <div style="background-color: var(--color-accent); color: #fff; padding: 8px 16px; border-radius: 4px; font-weight: 700; font-size: 14px;">
         Бюджет: ${b:,.0f}
     </div>
 </div>
 """, unsafe_allow_html=True)
 
-# Рассчитываем данные для отображения
+# Расчет данных
 df = st.session_state['df']
 sh_cols = [c for c in df.columns if c not in ["Маркет", "Вес 1 шт", "Спрос в день"]]
 df_n = df.copy()
@@ -353,13 +345,12 @@ res = res[(res["Прибыль с 1 шт"] > 0) & (res["Прибыль в ден
 if page == "Основное":
     st.markdown("### Основная информация")
     
-    # Рассчитываем метрики
     total_profit = res["Прибыль в день"].sum() if not res.empty else 0
     total_items = res["Реально продать"].sum() if not res.empty else 0
     best_item_name = res["Прибыль в день"].idxmax() if not res.empty else "Нет"
     best_item_profit = res.loc[best_item_name, "Прибыль в день"] if not res.empty else 0
     
-    # Выводим карточки в стиле Majestic
+    # Сетка карточек
     c1, c2, c3 = st.columns(3)
     
     with c1:
@@ -480,12 +471,12 @@ elif page == "Сборка рейса":
             for it, row in res.sort_values("Прибыль в день", ascending=False).head(10).iterrows():
                 img = get_item_image(it)
                 st.markdown(f"""
-                <div style="background-color: #161616; border-radius: 6px; padding: 15px; margin-bottom: 10px; display: flex; align-items: center; gap: 20px;">
+                <div style="background-color: var(--color-card); border-radius: 6px; padding: 15px; margin-bottom: 10px; display: flex; align-items: center; gap: 20px;">
                     <img src="{img}" style="width: 60px; height: 60px; border-radius: 4px; background: #000;">
                     <div style="flex-grow: 1;">
                         <div style="font-weight: 800; font-size: 16px; color: #fff; text-transform: uppercase;">{it}</div>
-                        <div style="font-size: 13px; color: #888;">Магазин: {row['Где купить']}</div>
-                        <div style="font-size: 13px; color: #888;">Купить: {row['Цена закупки']}$ | Продать: {row['Цена продажи']}$</div>
+                        <div style="font-size: 13px; color: var(--color-muted);">Магазин: {row['Где купить']}</div>
+                        <div style="font-size: 13px; color: var(--color-muted);">Купить: {row['Цена закупки']}$ | Продать: {row['Цена продажи']}$</div>
                         <div style="font-size: 16px; color: #00FFAA; font-weight: bold; margin-top: 4px;">+{int(row['Прибыль в день'])} $ в день</div>
                     </div>
                 </div>
