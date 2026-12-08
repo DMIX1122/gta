@@ -176,6 +176,71 @@ with st.sidebar:
     budget = st.number_input("Ваш бюджет на закупку ($)", min_value=0, value=int(settings.get("budget", 50000)), step=1000)
     st.info("Настройки сохраняются автоматически.")
     
+    # --- БЛОК СИНХРОНИЗАЦИИ ЦЕН ---
+    st.markdown("---")
+    st.markdown("### 🔄 Синхронизация с маркетом")
+    
+    # Сохраняем ключ в session_state, чтобы не вводить каждый раз
+    if 'majestic_api_key' not in st.session_state:
+        st.session_state['majestic_api_key'] = ""
+        
+    api_key_input = st.text_input(
+        "API-ключ Majestic", 
+        type="password", 
+        value=st.session_state['majestic_api_key'],
+        help="Ключ выдается на id.majestic-rp.ru/api"
+    )
+    if api_key_input != st.session_state['majestic_api_key']:
+        st.session_state['majestic_api_key'] = api_key_input
+        
+    if st.button("🔄 Обновить цены с маркета", type="primary"):
+        if not st.session_state['majestic_api_key']:
+            st.error("Введите API-ключ!")
+        else:
+            with st.spinner("Запрашиваем данные с маркета..."):
+                try:
+                    async def fetch_and_update():
+                        api = MajesticApi(st.session_state['majestic_api_key'], Server.MEMPHIS)
+                        result = await api.marketplace.items()
+                        
+                        # Извлекаем список предметов
+                        if hasattr(result, 'items') and isinstance(result.items, list):
+                            items_list = result.items
+                        elif isinstance(result, list):
+                            items_list = result
+                        else:
+                            return 0, "Не удалось получить список предметов"
+                        
+                        updated_count = 0
+                        our_items = st.session_state['items']
+                        
+                        for item in items_list:
+                            item_name = getattr(item, 'item_name', getattr(item, 'name', ''))
+                            if item_name in our_items:
+                                avg_price = getattr(item, 'average_price', 0)
+                                min_price = getattr(item, 'min_price', 0)
+                                
+                                # ФИЛЬТР: берем среднюю цену, если она не мусорная
+                                if avg_price > 0 and avg_price < 1000000 and min_price > 1:
+                                    st.session_state['df'].loc[item_name, "Маркет"] = avg_price
+                                    updated_count += 1
+                        
+                        return updated_count, None
+                    
+                    updated, error = asyncio.run(fetch_and_update())
+                    
+                    if error:
+                        st.error(error)
+                    elif updated > 0:
+                        save_data()
+                        st.success(f"✅ Обновлено {updated} предметов в базе (Маркет)!")
+                        st.rerun()
+                    else:
+                        st.warning("Не удалось обновить цены (возможно, все предметы с мусорными ценами или нет совпадений).")
+                        
+                except Exception as e:
+                    st.error(f"Ошибка при запросе: {e}")
+
     # --- КНОПКА БЭКАПА ---
     st.markdown("---")
     st.markdown("### 💾 Резервная копия")
@@ -247,95 +312,13 @@ def save_data():
 # ==========================================
 # ВКЛАДКИ
 # ==========================================
-tab_input, tab_analysis, tab_cart, tab_charts, tab_restore, tab_api_test = st.tabs([
+tab_input, tab_analysis, tab_cart, tab_charts, tab_restore = st.tabs([
     "📥 Ввод данных", 
     "📈 Анализ рынка",
     "🛒 Сборка рейса",
     "🏆 Графики",
-    "⚙️ База данных",
-    "🧪 Тест API"
+    "⚙️ База данных"
 ])
-
-# ==========================================
-# ВКЛАДКА 6: ТЕСТ API (СРАВНЕНИЕ ЦЕН)
-# ==========================================
-with tab_api_test:
-    st.header("🧪 Тест API Majestic")
-    st.write("Вставьте ваш API-ключ и выберите сервер, чтобы проверить, какие данные возвращает маркетплейс.")
-    
-    api_key = st.text_input("API-ключ", type="password", help="Ключ выдается на id.majestic-rp.ru/api")
-    
-    server_options = [s.name for s in Server]
-    selected_server_name = st.selectbox("Сервер", server_options, index=server_options.index("MEMPHIS") if "MEMPHIS" in server_options else 0)
-    
-    if st.button("🚀 Запросить данные с маркета", type="primary"):
-        if not api_key:
-            st.error("Введите API-ключ!")
-        else:
-            with st.spinner("Подключаемся к Majestic..."):
-                try:
-                    selected_server = getattr(Server, selected_server_name)
-                    
-                    async def fetch_data():
-                        api = MajesticApi(api_key, selected_server)
-                        result = await api.marketplace.items()
-                        if hasattr(result, 'items') and isinstance(result.items, list):
-                            return result.items
-                        return result
-                    
-                    items = asyncio.run(fetch_data())
-                    
-                    if isinstance(items, list) and items:
-                        st.success(f"Успешно получено {len(items)} предметов с маркета!")
-                        st.session_state['api_test_data'] = items
-                        
-                        # --- СРАВНЕНИЕ С БАЗОЙ ---
-                        our_items = st.session_state['items']
-                        comparison_data = []
-                        
-                        for item in items:
-                            item_name = getattr(item, 'item_name', getattr(item, 'name', ''))
-                            if item_name in our_items:
-                                # Берем текущую цену из базы
-                                current_market_price = st.session_state['df'].loc[item_name, "Маркет"]
-                                
-                                comparison_data.append({
-                                    "Название": item_name,
-                                    "Цена в базе": current_market_price,
-                                    "Средняя в API": getattr(item, 'average_price', 'Нет'),
-                                    "Мин. в API": getattr(item, 'min_price', 'Нет'),
-                                    "Макс. в API": getattr(item, 'max_price', 'Нет')
-                                })
-                        
-                        if comparison_data:
-                            st.subheader("Сравнение цен (База vs API):")
-                            st.dataframe(pd.DataFrame(comparison_data), use_container_width=True)
-                            
-                            # --- КНОПКА ОБНОВЛЕНИЯ ЦЕН (ОСТОРОЖНО) ---
-                            st.warning("⚠️ Внимание! API возвращает среднюю цену лотов, которая может быть искажена мусорными лотами. Рекомендуется обновлять выборочно.")
-                            
-                            if st.button("🔄 Обновить ВСЕ цены в базе (из API)"):
-                                updated_count = 0
-                                for row in comparison_data:
-                                    item_name = row["Название"]
-                                    avg_price = row["Средняя в API"]
-                                    if avg_price and avg_price > 0:
-                                        st.session_state['df'].loc[item_name, "Маркет"] = avg_price
-                                        updated_count += 1
-                                
-                                if updated_count > 0:
-                                    save_data()
-                                    st.success(f"Обновлено {updated_count} предметов в базе (Маркет)!")
-                                    st.rerun()
-                                else:
-                                    st.warning("Не удалось обновить цены (возможно, везде 0).")
-                        else:
-                            st.warning("Ни один предмет из API не совпал с вашей базой.")
-                    else:
-                        st.warning("API вернул пустой список.")
-                        
-                except Exception as e:
-                    st.error(f"Ошибка при запросе: {e}")
 
 # ==========================================
 # ВКЛАДКА 1: ВВОД ДАННЫХ
