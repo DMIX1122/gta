@@ -3,6 +3,8 @@ import pandas as pd
 import os
 import plotly.express as px
 import io
+import asyncio
+from mj_api import MajesticApi, Server
 
 # ==========================================
 # НАСТРОЙКА ДИЗАЙНА (CSS) - ВАШ ОРИГИНАЛЬНЫЙ СТИЛЬ
@@ -236,23 +238,93 @@ if 'df' not in st.session_state:
 if 'cart' not in st.session_state:
     st.session_state['cart'] = {}
 
-# --- НОВОЕ: Список отвезенных товаров ---
 if 'delivered_today' not in st.session_state:
-    st.session_state['delivered_today'] = {} # {item_name: qty_delivered}
+    st.session_state['delivered_today'] = {}
 
 def save_data():
     st.session_state['df'].to_csv(DATA_FILE)
 
 # ==========================================
-# ВКЛАДКИ
+# ВКЛАДКИ (Добавлена "Тест API")
 # ==========================================
-tab_input, tab_analysis, tab_cart, tab_charts, tab_restore = st.tabs([
+tab_input, tab_analysis, tab_cart, tab_charts, tab_restore, tab_api_test = st.tabs([
     "📥 Ввод данных", 
     "📈 Анализ рынка",
     "🛒 Сборка рейса",
     "🏆 Графики",
-    "⚙️ База данных"
+    "⚙️ База данных",
+    "🧪 Тест API"  # <--- НОВАЯ ВКЛАДКА
 ])
+
+# ==========================================
+# ВКЛАДКА 6: ТЕСТ API (НОВАЯ)
+# ==========================================
+with tab_api_test:
+    st.header("🧪 Тест API Majestic")
+    st.write("Вставьте ваш API-ключ и выберите сервер, чтобы проверить, какие данные возвращает маркетплейс.")
+    
+    api_key = st.text_input("API-ключ", type="password", help="Ключ выдается на id.majestic-rp.ru/api")
+    
+    # Список серверов (из библиотеки mj-api)
+    # В библиотеке могут быть не все серверы, но обычно есть основные
+    server_options = [s.name for s in Server]
+    selected_server_name = st.selectbox("Сервер", server_options, index=server_options.index("MEMPHIS") if "MEMPHIS" in server_options else 0)
+    
+    if st.button("🚀 Запросить данные с маркета", type="primary"):
+        if not api_key:
+            st.error("Введите API-ключ!")
+        else:
+            with st.spinner("Подключаемся к Majestic..."):
+                try:
+                    # Получаем объект сервера по имени
+                    selected_server = getattr(Server, selected_server_name)
+                    
+                    async def fetch_data():
+                        api = MajesticApi(api_key, selected_server)
+                        # Запрашиваем список предметов на маркете
+                        items = await api.marketplace.get()
+                        return items
+                    
+                    # Запускаем асинхронный код
+                    items = asyncio.run(fetch_data())
+                    
+                    if not items:
+                        st.warning("API вернул пустой список. Возможно, на сервере нет лотов или ключ не имеет прав.")
+                    else:
+                        st.success(f"Успешно получено {len(items)} предметов!")
+                        
+                        # Показываем первые 10 предметов для примера
+                        st.subheader("Пример данных (первые 10):")
+                        
+                        # Преобразуем в удобный для отображения вид
+                        display_data = []
+                        for item in items[:10]:
+                            display_data.append({
+                                "Название": getattr(item, 'item_name', 'Неизвестно'),
+                                "Мин. цена": getattr(item, 'min_price', 'Нет'),
+                                "Средняя цена": getattr(item, 'average_price', 'Нет'),
+                                "Макс. цена": getattr(item, 'max_price', 'Нет')
+                            })
+                        
+                        st.dataframe(pd.DataFrame(display_data), use_container_width=True)
+                        
+                        # Сохраняем в session_state для возможного использования
+                        st.session_state['api_test_data'] = items
+                        
+                        # Проверяем, совпадают ли названия с нашей базой
+                        st.subheader("Сверка с вашей базой:")
+                        our_items = st.session_state['items']
+                        matched = 0
+                        for item in items:
+                            item_name = getattr(item, 'item_name', '')
+                            if item_name in our_items:
+                                matched += 1
+                        
+                        st.info(f"Из {len(items)} предметов API, {matched} совпадают с названиями в вашей базе.")
+                        
+                except Exception as e:
+                    st.error(f"Ошибка при запросе: {e}")
+                    st.exception(e)  # Показываем полный стек ошибки для отладки
 
 # ==========================================
 # ВКЛАДКА 1: ВВОД ДАННЫХ
@@ -377,7 +449,7 @@ with tab_analysis:
         st.warning("Нет прибыльных позиций.")
 
 # ==========================================
-# ВКЛАДКА 3: КОРЗИНА И РЕЙС (С УЧЕТОМ ОТВЕЗЕННЫХ)
+# ВКЛАДКА 3: КОРЗИНА И РЕЙС
 # ==========================================
 with tab_cart:
     st.header("Сборка рейса")
@@ -446,7 +518,6 @@ with tab_cart:
             st.session_state['cart'] = {}
             remaining_budget = budget
             
-            # Исключаем товары, которые уже отвезли
             delivered = st.session_state.get('delivered_today', {})
             
             sorted_result = result.sort_values("Прибыль в день", ascending=False)
@@ -458,7 +529,6 @@ with tab_cart:
                 item_buy_price = row["Цена закупки"]
                 daily_demand = int(row["Реально продать в день"])
                 
-                # Учитываем, сколько уже отвезли
                 already_delivered = delivered.get(index, 0)
                 available_demand = max(0, daily_demand - already_delivered)
                 
@@ -542,14 +612,11 @@ with tab_cart:
                         
                     st.success(f"**Итого по рейсу:** Затраты: {int(trip_cost)} $ | Прибыль: {int(trip_profit)} $")
                     
-                    # --- КНОПКА "ОТВЕЗТИ" ---
                     if st.button(f"✅ Я отвез Рейс {i+1}", key=f"deliver_trip_{i}"):
                         for item in trip["items"]:
                             item_name = item["name"]
                             item_qty = item["qty"]
-                            # Запоминаем, что отвезли
                             st.session_state['delivered_today'][item_name] = st.session_state['delivered_today'].get(item_name, 0) + item_qty
-                            # Удаляем из корзины
                             if item_name in st.session_state['cart']:
                                 del st.session_state['cart'][item_name]
                         st.success(f"Рейс {i+1} отвезен! Товары учтены.")
