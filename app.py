@@ -259,6 +259,9 @@ tab_input, tab_analysis, tab_cart, tab_charts, tab_restore, tab_api_test = st.ta
 # ==========================================
 # ВКЛАДКА 6: ТЕСТ API (ИСПРАВЛЕННАЯ)
 # ==========================================
+# ==========================================
+# ВКЛАДКА 6: ТЕСТ API (ИСПРАВЛЕННЫЙ)
+# ==========================================
 with tab_api_test:
     st.header("🧪 Тест API Majestic")
     st.write("Вставьте ваш API-ключ и выберите сервер, чтобы проверить, какие данные возвращает маркетплейс.")
@@ -279,12 +282,11 @@ with tab_api_test:
                     async def fetch_data():
                         api = MajesticApi(api_key, selected_server)
                         
-                        # --- ИСПРАВЛЕНИЕ: используем метод items() ---
-                        if hasattr(api.marketplace, 'items'):
-                            items = await api.marketplace.items()
-                        elif hasattr(api.marketplace, 'get'):
-                            # На случай, если items не сработает, пробуем get
+                        # --- ИСПРАВЛЕНИЕ: используем get(), как в документации ---
+                        if hasattr(api.marketplace, 'get'):
                             items = await api.marketplace.get()
+                        elif hasattr(api.marketplace, 'items'):
+                            items = await api.marketplace.items()
                         else:
                             raise AttributeError("Не удалось найти метод для получения данных. Доступные атрибуты: " + str([m for m in dir(api.marketplace) if not m.startswith('_')]))
                         
@@ -292,34 +294,43 @@ with tab_api_test:
                     
                     items = asyncio.run(fetch_data())
                     
-                    if not items:
-                        st.warning("API вернул пустой список. Возможно, на сервере нет лотов или ключ не имеет прав.")
+                    # --- ИСПРАВЛЕНИЕ: проверяем, является ли результат списком ---
+                    if isinstance(items, list):
+                        if not items:
+                            st.warning("API вернул пустой список. Возможно, на сервере нет лотов или ключ не имеет прав.")
+                        else:
+                            st.success(f"Успешно получено {len(items)} предметов!")
+                            
+                            st.subheader("Пример данных (первые 10):")
+                            display_data = []
+                            for item in items[:10]:
+                                display_data.append({
+                                    "Название": getattr(item, 'item_name', getattr(item, 'name', 'Неизвестно')),
+                                    "Мин. цена": getattr(item, 'min_price', 'Нет'),
+                                    "Средняя цена": getattr(item, 'average_price', 'Нет'),
+                                    "Макс. цена": getattr(item, 'max_price', 'Нет')
+                                })
+                            
+                            st.dataframe(pd.DataFrame(display_data), use_container_width=True)
+                            st.session_state['api_test_data'] = items
+                            
+                            st.subheader("Сверка с вашей базой:")
+                            our_items = st.session_state['items']
+                            matched = 0
+                            for item in items:
+                                item_name = getattr(item, 'item_name', getattr(item, 'name', ''))
+                                if item_name in our_items:
+                                    matched += 1
+                            
+                            st.info(f"Из {len(items)} предметов API, {matched} совпадают с названиями в вашей базе.")
                     else:
-                        st.success(f"Успешно получено {len(items)} предметов!")
-                        
-                        st.subheader("Пример данных (первые 10):")
-                        display_data = []
-                        for item in items[:10]:
-                            # Пытаемся вытащить разные возможные поля
-                            display_data.append({
-                                "Название": getattr(item, 'item_name', getattr(item, 'name', 'Неизвестно')),
-                                "Мин. цена": getattr(item, 'min_price', 'Нет'),
-                                "Средняя цена": getattr(item, 'average_price', 'Нет'),
-                                "Макс. цена": getattr(item, 'max_price', 'Нет')
-                            })
-                        
-                        st.dataframe(pd.DataFrame(display_data), use_container_width=True)
-                        st.session_state['api_test_data'] = items
-                        
-                        st.subheader("Сверка с вашей базой:")
-                        our_items = st.session_state['items']
-                        matched = 0
-                        for item in items:
-                            item_name = getattr(item, 'item_name', getattr(item, 'name', ''))
-                            if item_name in our_items:
-                                matched += 1
-                        
-                        st.info(f"Из {len(items)} предметов API, {matched} совпадают с названиями в вашей базе.")
+                        # Если пришёл не список, а один объект
+                        st.warning(f"API вернул не список, а объект типа: {type(items).__name__}")
+                        st.write("Содержимое объекта:")
+                        st.write(items)
+                        # Пытаемся вывести его атрибуты
+                        st.write("Доступные атрибуты:")
+                        st.write([m for m in dir(items) if not m.startswith('_')])
                         
                 except Exception as e:
                     st.error(f"Ошибка при запросе: {e}")
