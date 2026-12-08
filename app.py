@@ -11,15 +11,22 @@ from mj_api import MajesticApi, Server
 # ==========================================
 st.set_page_config(page_title="Majestic: Торговый Терминал", layout="wide", initial_sidebar_state="expanded")
 
-# Фоновое изображение (замените URL на свое, если нужно)
-# Используем картинку ночного города с unsplash
 BG_URL = "https://images.unsplash.com/photo-1519501025264-65ba15a82390?q=80&w=1920&auto=format&fit=crop"
 
 st.markdown(f"""
 <style>
+    /* Убираем ограничение ширины и делаем контент на весь экран */
+    .block-container {{
+        padding-top: 2rem;
+        padding-bottom: 2rem;
+        max-width: 100% !important;
+        padding-left: 2rem;
+        padding-right: 2rem;
+    }}
+    
     /* Основной фон с картинкой и затемнением */
     .stApp {{
-        background: linear-gradient(rgba(0, 0, 0, 0.8), rgba(0, 0, 0, 0.9)), url("{BG_URL}");
+        background: linear-gradient(rgba(0, 0, 0, 0.85), rgba(0, 0, 0, 0.95)), url("{BG_URL}");
         background-size: cover;
         background-position: center;
         background-attachment: fixed;
@@ -125,7 +132,7 @@ st.markdown(f"""
         transition: 0.2s;
         display: flex;
         align-items: center;
-        gap: 15px;
+        gap: 20px;
     }}
     .item-card:hover {{
         background-color: rgba(30, 30, 30, 0.9);
@@ -134,11 +141,12 @@ st.markdown(f"""
         transform: translateY(-2px);
     }}
     .item-image {{
-        width: 60px;
-        height: 60px;
-        object-fit: contain;
+        width: 80px;
+        height: 80px;
+        object-fit: cover;
         border-radius: 5px;
         background: #000;
+        border: 1px solid #333;
     }}
     .item-content {{
         flex-grow: 1;
@@ -270,11 +278,12 @@ def save_data():
 def norm(s: str) -> str:
     return (str(s).lower().replace("ё", "е").replace("  ", " ").strip())
 
-# Функция для получения картинки (заглушка)
+# Функция для получения картинки (НАДЕЖНАЯ ЗАГЛУШКА)
 def get_item_image(item_name):
-    # В реальности здесь можно сопоставлять названия с иконками
-    # Пока используем универсальную картинку или эмодзи
-    return "https://cdn-icons-png.flaticon.com/512/1170/1170678.png" # Коробка
+    # Генерируем картинку с текстом предмета на темном фоне
+    # Можно заменить на конкретные URL, если найдете иконки
+    safe_text = item_name[:10].replace(" ", "+")
+    return f"https://placehold.co/100x100/1E232E/E50000?text={safe_text}"
 
 # --- САЙДБАР ---
 with st.sidebar:
@@ -305,7 +314,6 @@ with st.sidebar:
     if api_key_input != st.session_state['majestic_api_key']:
         st.session_state['majestic_api_key'] = api_key_input
         
-    # ВЫБОР ЦЕНЫ
     price_field_sidebar = st.radio(
         "Какую цену из API писать в базу:",
         ["Минимальная", "Средняя", "Максимальная"],
@@ -414,18 +422,13 @@ tab_input, tab_analysis, tab_cart, tab_charts, tab_restore, tab_api_test = st.ta
 # ==========================================
 with tab_api_test:
     st.header("🧪 Тест API Majestic")
-    st.caption(
-        "API возвращает СТАТИСТИКУ СДЕЛОК за период (мин/средняя/макс цена продаж), "
-        "а НЕ текущую цену лотов на витрине."
-    )
+    st.caption("API возвращает СТАТИСТИКУ СДЕЛОК за период (мин/средняя/макс цена продаж).")
 
     api_key = st.text_input("API-ключ", type="password", help="Ключ выдается на id.majestic-rp.ru/api")
-
     server_options = [s.name for s in Server]
     selected_server_name = st.selectbox(
         "Сервер", server_options,
-        index=server_options.index("MEMPHIS") if "MEMPHIS" in server_options else 0,
-        help="Должен совпадать с сервером, на котором вы играете."
+        index=server_options.index("MEMPHIS") if "MEMPHIS" in server_options else 0
     )
 
     show_raw = st.checkbox("👀 Показать сырой список из API (для сверки названий)")
@@ -437,58 +440,34 @@ with tab_api_test:
             with st.spinner("Подключаемся к Majestic..."):
                 try:
                     selected_server = getattr(Server, selected_server_name)
-
                     async def fetch_data():
                         api = MajesticApi(api_key, selected_server)
                         return await api.marketplace.items()
-
                     stats = asyncio.run(fetch_data())
-
-                    st.info(
-                        f"Сервер: {stats.server_name} | "
-                        f"Обновлено: {stats.last_updated:%d.%m.%Y %H:%M} | "
-                        f"Период: {stats.period_days} дн."
-                    )
-
+                    st.info(f"Сервер: {stats.server_name} | Обновлено: {stats.last_updated:%d.%m.%Y %H:%M} | Период: {stats.period_days} дн.")
+                    
                     items = stats.items or []
                     if items:
                         st.success(f"Получено {len(items)} предметов с маркета!")
-
                         if show_raw:
-                            raw = pd.DataFrame(
-                                [
-                                    {
-                                        "Название в API": it.item_name,
-                                        "Продано": it.sold_count,
-                                        "Лотов": it.total_count,
-                                        "Мин": it.min_price,
-                                        "Средняя": it.average_price,
-                                        "Макс": it.max_price,
-                                    }
-                                    for it in items
-                                ]
-                            )
+                            raw = pd.DataFrame([{"Название в API": it.item_name, "Продано": it.sold_count, "Лотов": it.total_count, "Мин": it.min_price, "Средняя": it.average_price, "Макс": it.max_price} for it in items])
                             st.dataframe(raw, use_container_width=True)
-
+                        
                         our_norm = {norm(name): name for name in st.session_state["items"]}
-
                         comparison_data = []
                         for item in items:
                             key = norm(getattr(item, "item_name", ""))
                             if key in our_norm:
                                 matched = our_norm[key]
-                                comparison_data.append(
-                                    {
-                                        "Название": matched,
-                                        "Цена в базе": st.session_state["df"].loc[matched, "Маркет"],
-                                        "Мин (сделки)": item.min_price,
-                                        "Средняя (сделки)": item.average_price,
-                                        "Макс (сделки)": item.max_price,
-                                        "Продано за период": item.sold_count,
-                                        "Лотов сейчас": item.total_count,
-                                    }
-                                )
-
+                                comparison_data.append({
+                                    "Название": matched,
+                                    "Цена в базе": st.session_state["df"].loc[matched, "Маркет"],
+                                    "Мин (сделки)": item.min_price,
+                                    "Средняя (сделки)": item.average_price,
+                                    "Макс (сделки)": item.max_price,
+                                    "Продано за период": item.sold_count,
+                                    "Лотов сейчас": item.total_count,
+                                })
                         if comparison_data:
                             st.subheader("Сравнение цен (База vs статистика API):")
                             st.dataframe(pd.DataFrame(comparison_data), use_container_width=True)
@@ -501,37 +480,18 @@ with tab_api_test:
 
     st.divider()
     st.header("📈 История ваших замеров")
-    
     if os.path.exists(HISTORY_FILE):
         hist_df = pd.read_csv(HISTORY_FILE)
         hist_df['Дата'] = pd.to_datetime(hist_df['Дата'])
-        
         item_to_check = st.selectbox("Выберите предмет для просмотра динамики:", hist_df['Предмет'].unique())
-        
         item_hist = hist_df[hist_df['Предмет'] == item_to_check].sort_values('Дата')
-        
-        fig = px.line(
-            item_hist, 
-            x='Дата', 
-            y=['Мин_цена', 'Средняя_цена', 'Макс_цена'],
-            title=f"Динамика цен на {item_to_check}",
-            labels={'value': 'Цена ($)', 'variable': 'Тип цены'},
-            markers=True
-        )
-        fig.update_layout(
-            plot_bgcolor="rgba(0,0,0,0)",
-            paper_bgcolor="rgba(0,0,0,0)",
-            font=dict(color="white"),
-            xaxis=dict(gridcolor="#333"),
-            yaxis=dict(gridcolor="#333"),
-        )
+        fig = px.line(item_hist, x='Дата', y=['Мин_цена', 'Средняя_цена', 'Макс_цена'], title=f"Динамика цен на {item_to_check}", labels={'value': 'Цена ($)', 'variable': 'Тип цены'}, markers=True)
+        fig.update_layout(plot_bgcolor="rgba(0,0,0,0)", paper_bgcolor="rgba(0,0,0,0)", font=dict(color="white"), xaxis=dict(gridcolor="#333"), yaxis=dict(gridcolor="#333"))
         st.plotly_chart(fig, use_container_width=True)
-        
         st.subheader("Сырые данные истории для этого предмета")
         st.dataframe(item_hist, use_container_width=True)
-        
     else:
-        st.info("История пока пуста. Нажмите «Обновить цены с маркета» в сайдбаре, чтобы начать собирать данные.")
+        st.info("История пока пуста. Нажмите «Обновить цены с маркета» в сайдбаре.")
 
 # ==========================================
 # ВКЛАДКА 1: ВВОД ДАННЫХ
@@ -539,7 +499,6 @@ with tab_api_test:
 with tab_input:
     st.header("Ввод цен")
     col1, col2 = st.columns(2)
-    
     with col1:
         st.subheader("🏪 Магазины (Закупка)")
         shop_select = st.selectbox("Выберите магазин:", st.session_state['shops'], key="shop_sel")
@@ -590,22 +549,16 @@ with tab_input:
 # ==========================================
 with tab_analysis:
     st.header("Анализ рынка")
-    
     df = st.session_state['df']
     shops_cols = [col for col in df.columns if col not in ["Маркет", "Вес 1 шт", "Спрос в день"]]
-    
     df_numeric = df.copy()
     for col in df_numeric.columns:
         df_numeric[col] = pd.to_numeric(df_numeric[col], errors='coerce').fillna(0)
 
     shops_df = df_numeric[shops_cols].replace(0, pd.NA)
     min_prices = shops_df.min(axis=1)
-    
     valid_rows = shops_df.dropna(how='all')
-    if not valid_rows.empty:
-        best_shop_idx = valid_rows.idxmin(axis=1)
-    else:
-        best_shop_idx = pd.Series(index=shops_df.index, dtype='object')
+    best_shop_idx = valid_rows.idxmin(axis=1) if not valid_rows.empty else pd.Series(index=shops_df.index, dtype='object')
     
     result = pd.DataFrame(index=df_numeric.index)
     result["Вес 1 шт"] = df_numeric["Вес 1 шт"]
@@ -645,13 +598,7 @@ with tab_analysis:
             worksheet = writer.sheets['Анализ']
             money_fmt = workbook.add_format({'num_format': '$#,##0', 'bg_color': '#E6F4EA'})
             worksheet.set_column('A:G', 15, money_fmt)
-        
-        st.download_button(
-            label="📥 Скачать отчет (Excel)",
-            data=output.getvalue(),
-            file_name="majestic_report.xlsx",
-            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-        )
+        st.download_button("📥 Скачать отчет (Excel)", data=output.getvalue(), file_name="majestic_report.xlsx", mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     else:
         st.warning("Нет прибыльных позиций.")
 
@@ -660,46 +607,25 @@ with tab_analysis:
 # ==========================================
 with tab_cart:
     st.header("Сборка рейса")
-    
     col_shop, col_cart = st.columns([2, 1])
     
     with col_shop:
         st.subheader("🔥 Рейтинг по ВЫРУЧКЕ В ДЕНЬ")
-        
         if 'result' in locals() and not result.empty:
             top_chart = result.sort_values("Прибыль в день", ascending=False).head(15).reset_index()
             top_chart.columns = ["Предмет"] + list(top_chart.columns[1:])
             
-            fig = px.bar(
-                top_chart,
-                x="Прибыль в день",
-                y="Предмет",
-                orientation='h',
-                text="Прибыль в день",
-                color="Прибыль в день",
-                color_continuous_scale="Reds"
-            )
-            fig.update_layout(
-                height=400,
-                plot_bgcolor="rgba(0,0,0,0)",
-                paper_bgcolor="rgba(0,0,0,0)",
-                font=dict(color="white"),
-                yaxis=dict(autorange="reversed"),
-                coloraxis_showscale=False,
-                margin=dict(l=0, r=0, t=0, b=0)
-            )
+            fig = px.bar(top_chart, x="Прибыль в день", y="Предмет", orientation='h', text="Прибыль в день", color="Прибыль в день", color_continuous_scale="Reds")
+            fig.update_layout(height=400, plot_bgcolor="rgba(0,0,0,0)", paper_bgcolor="rgba(0,0,0,0)", font=dict(color="white"), yaxis=dict(autorange="reversed"), coloraxis_showscale=False, margin=dict(l=0, r=0, t=0, b=0))
             fig.update_traces(texttemplate='%{text:.0f} $', textposition='outside')
             st.plotly_chart(fig, use_container_width=True)
             
             st.divider()
-            
             st.subheader("🛍️ Витрина (Топ-10)")
             top_items = result.sort_values("Прибыль в день", ascending=False).head(10)
             
             for index, row in top_items.iterrows():
-                # Получаем картинку (заглушку)
                 img_url = get_item_image(index)
-                
                 st.markdown(f"""
                 <div class="item-card">
                     <img src="{img_url}" class="item-image" alt="{index}">
@@ -719,34 +645,26 @@ with tab_cart:
                     else:
                         st.session_state['cart'][index] = 1
                     st.rerun()
-                    
         else:
             st.warning("Нет данных для витрины.")
 
     with col_cart:
         st.markdown('<div class="cart-container">', unsafe_allow_html=True)
         st.subheader("🛒 Планировщик рейсов")
-        
         if st.button("🤖 Авто-сборка (по дневному спросу)"):
             st.session_state['cart'] = {}
             remaining_budget = budget
-            
             delivered = st.session_state.get('delivered_today', {})
-            
             sorted_result = result.sort_values("Прибыль в день", ascending=False)
             
             for index, row in sorted_result.iterrows():
-                if remaining_budget <= 0:
-                    break
-                    
+                if remaining_budget <= 0: break
                 item_buy_price = row["Цена закупки"]
                 daily_demand = int(row["Реально продать в день"])
-                
                 already_delivered = delivered.get(index, 0)
                 available_demand = max(0, daily_demand - already_delivered)
                 
-                if item_buy_price <= 0 or available_demand <= 0:
-                    continue
+                if item_buy_price <= 0 or available_demand <= 0: continue
                 
                 max_by_budget = int(remaining_budget // item_buy_price)
                 qty_to_buy = min(available_demand, max_by_budget)
@@ -754,75 +672,56 @@ with tab_cart:
                 if qty_to_buy > 0:
                     st.session_state['cart'][index] = qty_to_buy
                     remaining_budget -= qty_to_buy * item_buy_price
-                    
             st.success(f"План составлен! Остаток: {int(remaining_budget)} $")
             st.rerun()
             
         st.markdown("---")
-        
         if st.session_state['cart']:
             items_to_ship = []
             for item, qty in st.session_state['cart'].items():
                 if 'result' in locals() and item in result.index:
                     items_to_ship.append({
-                        "name": item,
-                        "qty": qty,
-                        "weight": result.loc[item, "Вес 1 шт"],
-                        "buy_price": result.loc[item, "Цена закупки"],
-                        "total_weight": result.loc[item, "Вес 1 шт"] * qty,
-                        "total_cost": result.loc[item, "Цена закупки"] * qty,
-                        "shop": result.loc[item, "Где купить"]
+                        "name": item, "qty": qty, "weight": result.loc[item, "Вес 1 шт"], "buy_price": result.loc[item, "Цена закупки"],
+                        "total_weight": result.loc[item, "Вес 1 шт"] * qty, "total_cost": result.loc[item, "Цена закупки"] * qty, "shop": result.loc[item, "Где купить"]
                     })
-            
             items_to_ship.sort(key=lambda x: x["total_weight"], reverse=True)
             
             trips = []
             current_trip = []
             current_weight = 0
-            
             for item in items_to_ship:
                 if item["weight"] > trunk_capacity:
                     trips.append({"items": [item], "weight": item["total_weight"]})
                     continue
-                    
                 if current_weight + item["total_weight"] <= trunk_capacity:
                     current_trip.append(item)
                     current_weight += item["total_weight"]
                 else:
-                    if current_trip:
-                        trips.append({"items": current_trip, "weight": current_weight})
+                    if current_trip: trips.append({"items": current_trip, "weight": current_weight})
                     current_trip = [item]
                     current_weight = item["total_weight"]
-            
-            if current_trip:
-                trips.append({"items": current_trip, "weight": current_weight})
+            if current_trip: trips.append({"items": current_trip, "weight": current_weight})
             
             st.subheader(f"📦 План рейсов: {len(trips)}")
-            
             trip_tabs = st.tabs([f"Рейс {i+1} ({trip['weight']:.1f} кг)" for i, trip in enumerate(trips)])
             
             total_all_cost = 0
             total_all_profit = 0
-            
             for i, (tab, trip) in enumerate(zip(trip_tabs, trips)):
                 with tab:
                     st.markdown(f"**Вес рейса: {trip['weight']:.1f} / {trunk_capacity} кг**")
-                    
                     trip_cost = 0
                     trip_profit = 0
-                    
                     for item in trip["items"]:
                         buy_price = item["buy_price"]
                         sell_price = result.loc[item["name"], "Цена продажи (Маркет)"]
                         profit = (sell_price - buy_price) * item["qty"]
-                        
                         trip_cost += item["total_cost"]
                         trip_profit += profit
                         
                         st.markdown(f"**{item['name']}** — {item['qty']} шт.")
                         st.caption(f"КУПИТЬ В: {item['shop']} | Вес: {item['total_weight']:.2f} кг | Закупка: {int(item['total_cost'])} $ | Прибыль: +{int(profit)} $")
                         st.markdown("---")
-                        
                     st.success(f"**Итого по рейсу:** Затраты: {int(trip_cost)} $ | Прибыль: {int(trip_profit)} $")
                     
                     if st.button(f"✅ Я отвез Рейс {i+1}", key=f"deliver_trip_{i}"):
@@ -834,7 +733,6 @@ with tab_cart:
                                 del st.session_state['cart'][item_name]
                         st.success(f"Рейс {i+1} отвезен! Товары учтены.")
                         st.rerun()
-                    
                     total_all_cost += trip_cost
                     total_all_profit += trip_profit
             
@@ -842,14 +740,11 @@ with tab_cart:
             st.markdown(f"### Общая сумма всех рейсов:")
             st.markdown(f"**Затраты:** {int(total_all_cost)} $")
             st.markdown(f"**Прибыль:** {int(total_all_profit)} $")
-            
             if st.button("🗑️ Очистить все рейсы"):
                 st.session_state['cart'] = {}
                 st.rerun()
-                
         else:
             st.info("Корзина пуста.")
-        
         st.markdown('</div>', unsafe_allow_html=True)
 
 # ==========================================
@@ -857,37 +752,18 @@ with tab_cart:
 # ==========================================
 with tab_charts:
     st.header("Графики всех товаров")
-    
     if 'result' in locals() and not result.empty:
         plot_data = result[result["Прибыль в день"] > 0].copy()
-        
         if not plot_data.empty:
             numeric_cols = ["Прибыль с 1 шт", "Реально продать в день", "Прибыль в день"]
             for col in numeric_cols:
                 plot_data[col] = pd.to_numeric(plot_data[col], errors='coerce')
             plot_data = plot_data.dropna(subset=numeric_cols)
-            
-            top_data = plot_data.sort_values("Прибыль в день", ascending=False)
-            top_data = top_data.reset_index().rename(columns={'index': 'Предмет'})
+            top_data = plot_data.sort_values("Прибыль в день", ascending=False).reset_index().rename(columns={'index': 'Предмет'})
 
             st.subheader("🏆 Все прибыльные позиции (Топ-30)")
-            fig_bar = px.bar(
-                top_data.head(30),
-                x="Прибыль в день",
-                y="Предмет",
-                orientation='h',
-                text="Прибыль в день",
-                color="Прибыль в день",
-                color_continuous_scale="Reds"
-            )
-            fig_bar.update_layout(
-                height=800,
-                plot_bgcolor="rgba(0,0,0,0)",
-                paper_bgcolor="rgba(0,0,0,0)",
-                font=dict(color="white"),
-                yaxis=dict(autorange="reversed"),
-                coloraxis_showscale=False
-            )
+            fig_bar = px.bar(top_data.head(30), x="Прибыль в день", y="Предмет", orientation='h', text="Прибыль в день", color="Прибыль в день", color_continuous_scale="Reds")
+            fig_bar.update_layout(height=800, plot_bgcolor="rgba(0,0,0,0)", paper_bgcolor="rgba(0,0,0,0)", font=dict(color="white"), yaxis=dict(autorange="reversed"), coloraxis_showscale=False)
             fig_bar.update_traces(texttemplate='%{text:.0f} $', textposition='outside')
             st.plotly_chart(fig_bar, use_container_width=True)
         else:
@@ -900,18 +776,8 @@ with tab_charts:
 # ==========================================
 with tab_restore:
     st.header("⚙️ База данных")
-    
     st.subheader("Ручная корректировка")
-    edited_df = st.data_editor(
-        st.session_state['df'], 
-        use_container_width=True, 
-        height=400, 
-        key="manual_editor",
-        column_config={
-            "Вес 1 шт": st.column_config.NumberColumn("Вес 1 шт (кг)", min_value=0.001, format="%.3f"),
-            "Спрос в день": st.column_config.NumberColumn("Спрос в день (шт)", min_value=0)
-        }
-    )
+    edited_df = st.data_editor(st.session_state['df'], use_container_width=True, height=400, key="manual_editor", column_config={"Вес 1 шт": st.column_config.NumberColumn("Вес 1 шт (кг)", min_value=0.001, format="%.3f"), "Спрос в день": st.column_config.NumberColumn("Спрос в день (шт)", min_value=0)})
     if not edited_df.equals(st.session_state['df']):
         st.session_state['df'] = edited_df
         save_data()
