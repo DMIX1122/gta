@@ -170,19 +170,22 @@ settings = load_settings()
 with st.sidebar:
     st.markdown("### ⚙️ Параметры")
     trunk_capacity = st.number_input("Вместимость багажника (кг)", min_value=1.0, value=float(settings.get("trunk_capacity", 50.0)), step=1.0)
-    
-    # --- ОДИН СТАНДАРТНЫЙ СЛАЙДЕР ---
-    market_share = st.slider(
-        "Ваша доля рынка (%)", 
-        min_value=1, 
-        max_value=100, 
-        value=int(settings.get("market_share", 20)), 
-        step=1
-    )
-    # ---------------------------------
-    
+    market_share = st.slider("Ваша доля рынка (%)", min_value=1, max_value=100, value=int(settings.get("market_share", 20)), step=1)
     budget = st.number_input("Ваш бюджет на закупку ($)", min_value=0, value=int(settings.get("budget", 50000)), step=1000)
     st.info("Настройки сохраняются автоматически.")
+    
+    # --- КНОПКА БЭКАПА ---
+    st.markdown("---")
+    st.markdown("### 💾 Резервная копия")
+    if os.path.exists(DATA_FILE):
+        with open(DATA_FILE, "rb") as f:
+            st.download_button(
+                label="📥 Скачать базу (CSV)",
+                data=f,
+                file_name="data_backup.csv",
+                mime="text/csv",
+                help="Сохраните этот файл, если сайт 'умрет', вы сможете загрузить его обратно."
+            )
 
 if (trunk_capacity != settings.get("trunk_capacity") or 
     market_share != settings.get("market_share") or 
@@ -232,6 +235,10 @@ if 'df' not in st.session_state:
 
 if 'cart' not in st.session_state:
     st.session_state['cart'] = {}
+
+# --- НОВОЕ: Список отвезенных товаров ---
+if 'delivered_today' not in st.session_state:
+    st.session_state['delivered_today'] = {} # {item_name: qty_delivered}
 
 def save_data():
     st.session_state['df'].to_csv(DATA_FILE)
@@ -370,7 +377,7 @@ with tab_analysis:
         st.warning("Нет прибыльных позиций.")
 
 # ==========================================
-# ВКЛАДКА 3: КОРЗИНА И РЕЙС (ПЛАНИРОВЩИК РЕЙСОВ)
+# ВКЛАДКА 3: КОРЗИНА И РЕЙС (С УЧЕТОМ ОТВЕЗЕННЫХ)
 # ==========================================
 with tab_cart:
     st.header("Сборка рейса")
@@ -439,6 +446,9 @@ with tab_cart:
             st.session_state['cart'] = {}
             remaining_budget = budget
             
+            # Исключаем товары, которые уже отвезли
+            delivered = st.session_state.get('delivered_today', {})
+            
             sorted_result = result.sort_values("Прибыль в день", ascending=False)
             
             for index, row in sorted_result.iterrows():
@@ -448,11 +458,15 @@ with tab_cart:
                 item_buy_price = row["Цена закупки"]
                 daily_demand = int(row["Реально продать в день"])
                 
-                if item_buy_price <= 0 or daily_demand <= 0:
+                # Учитываем, сколько уже отвезли
+                already_delivered = delivered.get(index, 0)
+                available_demand = max(0, daily_demand - already_delivered)
+                
+                if item_buy_price <= 0 or available_demand <= 0:
                     continue
                 
                 max_by_budget = int(remaining_budget // item_buy_price)
-                qty_to_buy = min(daily_demand, max_by_budget)
+                qty_to_buy = min(available_demand, max_by_budget)
                 
                 if qty_to_buy > 0:
                     st.session_state['cart'][index] = qty_to_buy
@@ -527,6 +541,19 @@ with tab_cart:
                         st.markdown("---")
                         
                     st.success(f"**Итого по рейсу:** Затраты: {int(trip_cost)} $ | Прибыль: {int(trip_profit)} $")
+                    
+                    # --- КНОПКА "ОТВЕЗТИ" ---
+                    if st.button(f"✅ Я отвез Рейс {i+1}", key=f"deliver_trip_{i}"):
+                        for item in trip["items"]:
+                            item_name = item["name"]
+                            item_qty = item["qty"]
+                            # Запоминаем, что отвезли
+                            st.session_state['delivered_today'][item_name] = st.session_state['delivered_today'].get(item_name, 0) + item_qty
+                            # Удаляем из корзины
+                            if item_name in st.session_state['cart']:
+                                del st.session_state['cart'][item_name]
+                        st.success(f"Рейс {i+1} отвезен! Товары учтены.")
+                        st.rerun()
                     
                     total_all_cost += trip_cost
                     total_all_profit += trip_profit
