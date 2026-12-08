@@ -268,24 +268,6 @@ with tab_api_test:
     server_options = [s.name for s in Server]
     selected_server_name = st.selectbox("Сервер", server_options, index=server_options.index("MEMPHIS") if "MEMPHIS" in server_options else 0)
     
-    # --- КНОПКА ДЛЯ ПРОВЕРКИ МЕТОДОВ ---
-    if st.button("🔍 Показать доступные методы API"):
-        if not api_key:
-            st.error("Введите API-ключ!")
-        else:
-            try:
-                selected_server = getattr(Server, selected_server_name)
-                api = MajesticApi(api_key, selected_server)
-                
-                st.write("**Атрибуты объекта `api.marketplace`:**")
-                st.write([m for m in dir(api.marketplace) if not m.startswith('_')])
-                
-                st.write("**Атрибуты объекта `api`:**")
-                st.write([m for m in dir(api) if not m.startswith('_')])
-                
-            except Exception as e:
-                st.error(f"Ошибка: {e}")
-    
     if st.button("🚀 Запросить данные с маркета", type="primary"):
         if not api_key:
             st.error("Введите API-ключ!")
@@ -297,15 +279,14 @@ with tab_api_test:
                     async def fetch_data():
                         api = MajesticApi(api_key, selected_server)
                         
-                        # Пытаемся найти правильный метод
-                        if hasattr(api.marketplace, 'get'):
-                            items = await api.marketplace.get()
-                        elif hasattr(api.marketplace, 'list'):
-                            items = await api.marketplace.list()
-                        elif hasattr(api.marketplace, 'items'):
+                        # --- ИСПРАВЛЕНИЕ: используем метод items() ---
+                        if hasattr(api.marketplace, 'items'):
                             items = await api.marketplace.items()
+                        elif hasattr(api.marketplace, 'get'):
+                            # На случай, если items не сработает, пробуем get
+                            items = await api.marketplace.get()
                         else:
-                            raise AttributeError("Не удалось найти метод для получения данных. Нажмите кнопку 'Показать доступные методы API' выше.")
+                            raise AttributeError("Не удалось найти метод для получения данных. Доступные атрибуты: " + str([m for m in dir(api.marketplace) if not m.startswith('_')]))
                         
                         return items
                     
@@ -319,8 +300,9 @@ with tab_api_test:
                         st.subheader("Пример данных (первые 10):")
                         display_data = []
                         for item in items[:10]:
+                            # Пытаемся вытащить разные возможные поля
                             display_data.append({
-                                "Название": getattr(item, 'item_name', 'Неизвестно'),
+                                "Название": getattr(item, 'item_name', getattr(item, 'name', 'Неизвестно')),
                                 "Мин. цена": getattr(item, 'min_price', 'Нет'),
                                 "Средняя цена": getattr(item, 'average_price', 'Нет'),
                                 "Макс. цена": getattr(item, 'max_price', 'Нет')
@@ -333,7 +315,7 @@ with tab_api_test:
                         our_items = st.session_state['items']
                         matched = 0
                         for item in items:
-                            item_name = getattr(item, 'item_name', '')
+                            item_name = getattr(item, 'item_name', getattr(item, 'name', ''))
                             if item_name in our_items:
                                 matched += 1
                         
