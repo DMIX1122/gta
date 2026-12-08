@@ -16,7 +16,6 @@ BG_URL = "https://images.unsplash.com/photo-1519501025264-65ba15a82390?q=80&w=19
 
 st.markdown(f"""
 <style>
-    /* Растягиваем контент на всю ширину */
     .block-container {{
         padding-top: 1.5rem;
         padding-bottom: 1.5rem;
@@ -24,8 +23,6 @@ st.markdown(f"""
         padding-left: 2rem;
         padding-right: 2rem;
     }}
-    
-    /* Фон */
     .stApp {{
         background: linear-gradient(rgba(0, 0, 0, 0.85), rgba(0, 0, 0, 0.95)), url("{BG_URL}");
         background-size: cover;
@@ -33,8 +30,6 @@ st.markdown(f"""
         background-attachment: fixed;
         color: #E0E0E0;
     }}
-    
-    /* Заголовки */
     h1, h2, h3 {{
         color: #FFFFFF !important;
         font-family: 'Arial Black', Impact, sans-serif;
@@ -42,8 +37,6 @@ st.markdown(f"""
         letter-spacing: 1px;
         text-shadow: 0 0 10px rgba(255, 255, 255, 0.1);
     }}
-    
-    /* Вкладки */
     .stTabs [data-baseweb="tab-list"] {{
         gap: 8px;
         background-color: rgba(15, 15, 15, 0.9);
@@ -66,8 +59,6 @@ st.markdown(f"""
         background-color: #E50000;
         box-shadow: 0 0 10px rgba(229, 0, 0, 0.4);
     }}
-    
-    /* Метрики */
     [data-testid="stMetric"] {{
         background: rgba(20, 20, 20, 0.9);
         border-radius: 8px;
@@ -86,8 +77,6 @@ st.markdown(f"""
         text-transform: uppercase;
         font-weight: bold;
     }}
-    
-    /* Кнопки */
     .stButton>button {{
         background: #E50000;
         color: #FFFFFF;
@@ -102,22 +91,16 @@ st.markdown(f"""
         background: #FF1A1A;
         box-shadow: 0 0 15px rgba(229, 0, 0, 0.6);
     }}
-    
-    /* Поля ввода */
     .stTextArea textarea, .stNumberInput input, .stSelectbox select {{
         background-color: rgba(20, 20, 20, 0.9) !important;
         color: #FFFFFF !important;
         border: 1px solid #333 !important;
         border-radius: 4px !important;
     }}
-    
-    /* Сайдбар */
     [data-testid="stSidebar"] {{
         background-color: #0A0A0A;
         border-right: 1px solid #222;
     }}
-    
-    /* Карточки витрины */
     .item-card {{
         background-color: #141414;
         border: 1px solid #222;
@@ -162,16 +145,12 @@ st.markdown(f"""
         font-weight: bold;
         margin-top: 4px;
     }}
-    
-    /* Корзина */
     .cart-container {{
         background-color: #0A0A0A;
         border: 1px solid #E50000;
         border-radius: 8px;
         padding: 15px;
     }}
-    
-    /* План рейсов */
     .trip-header {{
         color: #FFF;
         font-size: 18px;
@@ -262,7 +241,6 @@ def save_data(): st.session_state['df'].to_csv(DATA_FILE)
 def norm(s: str) -> str:
     return str(s).lower().replace("ё", "е").replace("  ", " ").strip()
 
-# ФУНКЦИЯ КАРТИНКИ (ui-avatars)
 def get_item_image(item_name):
     clean_name = str(item_name).strip()
     initials = clean_name[:2].upper() if len(clean_name) >= 2 else clean_name.upper()
@@ -416,7 +394,6 @@ with tab_analysis:
     df_n = df.copy()
     for c in df_n.columns: df_n[c] = pd.to_numeric(df_n[c], errors='coerce').fillna(0)
     
-    # --- ИСПРАВЛЕНИЕ ОШИБКИ IDXMIN ---
     sh_df = df_n[sh_cols].replace(0, pd.NA)
     min_p = sh_df.min(axis=1)
     
@@ -425,7 +402,6 @@ with tab_analysis:
         best_sh = valid_rows.idxmin(axis=1)
     else:
         best_sh = pd.Series(index=sh_df.index, dtype='object')
-    # ---------------------------------
     
     res = pd.DataFrame(index=df_n.index)
     res["Вес 1 шт"] = df_n["Вес 1 шт"]; res["Спрос в день"] = df_n["Спрос в день"]
@@ -457,7 +433,10 @@ with tab_cart:
         st.subheader("🔥 Топ по выручке")
         if 'res' in locals() and not res.empty:
             top = res.sort_values("Прибыль в день", ascending=False).head(15).reset_index()
-            fig = px.bar(top, x="Прибыль в день", y="Предмет", orientation='h', text="Прибыль в день", color="Прибыль в день", color_continuous_scale="Reds")
+            # ИСПРАВЛЕНИЕ: переименовываем index в Предмет
+            top = top.rename(columns={"index": "Предмет"})
+            # ИСПРАВЛЕНИЕ: используем text_auto вместо text
+            fig = px.bar(top, x="Прибыль в день", y="Предмет", orientation='h', text_auto=True, color="Прибыль в день", color_continuous_scale="Reds")
             fig.update_layout(height=350, plot_bgcolor="rgba(0,0,0,0)", paper_bgcolor="rgba(0,0,0,0)", font_color="white", yaxis=dict(autorange="reversed"), coloraxis_showscale=False)
             st.plotly_chart(fig, use_container_width=True)
             
@@ -538,7 +517,8 @@ with tab_cart:
 with tab_charts:
     if 'res' in locals() and not res.empty:
         top = res.sort_values("Прибыль в день", ascending=False).head(30).reset_index()
-        fig = px.bar(top, x="Прибыль в день", y="Предмет", orientation='h', text="Прибыль в день", color="Прибыль в день", color_continuous_scale="Reds")
+        top = top.rename(columns={"index": "Предмет"}) # ИСПРАВЛЕНИЕ
+        fig = px.bar(top, x="Прибыль в день", y="Предмет", orientation='h', text_auto=True, color="Прибыль в день", color_continuous_scale="Reds")
         fig.update_layout(height=700, plot_bgcolor="rgba(0,0,0,0)", paper_bgcolor="rgba(0,0,0,0)", font_color="white", yaxis=dict(autorange="reversed"), coloraxis_showscale=False)
         st.plotly_chart(fig, use_container_width=True)
 
