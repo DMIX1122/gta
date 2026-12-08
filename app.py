@@ -7,7 +7,7 @@ import asyncio
 from mj_api import MajesticApi, Server
 
 # ==========================================
-# НАСТРОЙКА ДИЗАЙНА (CSS) - ВАШ ОРИГИНАЛЬНЫЙ СТИЛЬ
+# НАСТРОЙКА ДИЗАЙНА (CSS) - ОРИГИНАЛЬНЫЙ СТИЛЬ
 # ==========================================
 st.set_page_config(page_title="Majestic: Торговый Терминал", layout="wide")
 
@@ -245,7 +245,7 @@ def save_data():
     st.session_state['df'].to_csv(DATA_FILE)
 
 # ==========================================
-# ВКЛАДКИ (Добавлена "Тест API")
+# ВКЛАДКИ
 # ==========================================
 tab_input, tab_analysis, tab_cart, tab_charts, tab_restore, tab_api_test = st.tabs([
     "📥 Ввод данных", 
@@ -253,11 +253,11 @@ tab_input, tab_analysis, tab_cart, tab_charts, tab_restore, tab_api_test = st.ta
     "🛒 Сборка рейса",
     "🏆 Графики",
     "⚙️ База данных",
-    "🧪 Тест API"  # <--- НОВАЯ ВКЛАДКА
+    "🧪 Тест API"
 ])
 
 # ==========================================
-# ВКЛАДКА 6: ТЕСТ API (НОВАЯ)
+# ВКЛАДКА 6: ТЕСТ API (ИСПРАВЛЕННАЯ)
 # ==========================================
 with tab_api_test:
     st.header("🧪 Тест API Majestic")
@@ -265,10 +265,26 @@ with tab_api_test:
     
     api_key = st.text_input("API-ключ", type="password", help="Ключ выдается на id.majestic-rp.ru/api")
     
-    # Список серверов (из библиотеки mj-api)
-    # В библиотеке могут быть не все серверы, но обычно есть основные
     server_options = [s.name for s in Server]
     selected_server_name = st.selectbox("Сервер", server_options, index=server_options.index("MEMPHIS") if "MEMPHIS" in server_options else 0)
+    
+    # --- КНОПКА ДЛЯ ПРОВЕРКИ МЕТОДОВ ---
+    if st.button("🔍 Показать доступные методы API"):
+        if not api_key:
+            st.error("Введите API-ключ!")
+        else:
+            try:
+                selected_server = getattr(Server, selected_server_name)
+                api = MajesticApi(api_key, selected_server)
+                
+                st.write("**Атрибуты объекта `api.marketplace`:**")
+                st.write([m for m in dir(api.marketplace) if not m.startswith('_')])
+                
+                st.write("**Атрибуты объекта `api`:**")
+                st.write([m for m in dir(api) if not m.startswith('_')])
+                
+            except Exception as e:
+                st.error(f"Ошибка: {e}")
     
     if st.button("🚀 Запросить данные с маркета", type="primary"):
         if not api_key:
@@ -276,16 +292,23 @@ with tab_api_test:
         else:
             with st.spinner("Подключаемся к Majestic..."):
                 try:
-                    # Получаем объект сервера по имени
                     selected_server = getattr(Server, selected_server_name)
                     
                     async def fetch_data():
                         api = MajesticApi(api_key, selected_server)
-                        # Запрашиваем список предметов на маркете
-                        items = await api.marketplace.get()
+                        
+                        # Пытаемся найти правильный метод
+                        if hasattr(api.marketplace, 'get'):
+                            items = await api.marketplace.get()
+                        elif hasattr(api.marketplace, 'list'):
+                            items = await api.marketplace.list()
+                        elif hasattr(api.marketplace, 'items'):
+                            items = await api.marketplace.items()
+                        else:
+                            raise AttributeError("Не удалось найти метод для получения данных. Нажмите кнопку 'Показать доступные методы API' выше.")
+                        
                         return items
                     
-                    # Запускаем асинхронный код
                     items = asyncio.run(fetch_data())
                     
                     if not items:
@@ -293,10 +316,7 @@ with tab_api_test:
                     else:
                         st.success(f"Успешно получено {len(items)} предметов!")
                         
-                        # Показываем первые 10 предметов для примера
                         st.subheader("Пример данных (первые 10):")
-                        
-                        # Преобразуем в удобный для отображения вид
                         display_data = []
                         for item in items[:10]:
                             display_data.append({
@@ -307,11 +327,8 @@ with tab_api_test:
                             })
                         
                         st.dataframe(pd.DataFrame(display_data), use_container_width=True)
-                        
-                        # Сохраняем в session_state для возможного использования
                         st.session_state['api_test_data'] = items
                         
-                        # Проверяем, совпадают ли названия с нашей базой
                         st.subheader("Сверка с вашей базой:")
                         our_items = st.session_state['items']
                         matched = 0
@@ -324,7 +341,7 @@ with tab_api_test:
                         
                 except Exception as e:
                     st.error(f"Ошибка при запросе: {e}")
-                    st.exception(e)  # Показываем полный стек ошибки для отладки
+                    st.exception(e)
 
 # ==========================================
 # ВКЛАДКА 1: ВВОД ДАННЫХ
