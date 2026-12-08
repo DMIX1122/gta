@@ -257,9 +257,6 @@ tab_input, tab_analysis, tab_cart, tab_charts, tab_restore, tab_api_test = st.ta
 ])
 
 # ==========================================
-# ВКЛАДКА 6: ТЕСТ API (ИСПРАВЛЕННАЯ)
-# ==========================================
-# ==========================================
 # ВКЛАДКА 6: ТЕСТ API (ИСПРАВЛЕННЫЙ)
 # ==========================================
 with tab_api_test:
@@ -282,22 +279,26 @@ with tab_api_test:
                     async def fetch_data():
                         api = MajesticApi(api_key, selected_server)
                         
-                        # --- ИСПРАВЛЕНИЕ: используем get(), как в документации ---
-                        if hasattr(api.marketplace, 'get'):
-                            items = await api.marketplace.get()
-                        elif hasattr(api.marketplace, 'items'):
-                            items = await api.marketplace.items()
+                        if hasattr(api.marketplace, 'items'):
+                            result = await api.marketplace.items()
+                        elif hasattr(api.marketplace, 'get'):
+                            result = await api.marketplace.get()
                         else:
-                            raise AttributeError("Не удалось найти метод для получения данных. Доступные атрибуты: " + str([m for m in dir(api.marketplace) if not m.startswith('_')]))
+                            raise AttributeError("Не удалось найти метод для получения данных.")
                         
-                        return items
+                        # --- ИСПРАВЛЕНИЕ: вытаскиваем список из объекта ItemStatistics ---
+                        if hasattr(result, 'items') and isinstance(result.items, list):
+                            return result.items
+                        elif isinstance(result, list):
+                            return result
+                        else:
+                            return result
                     
                     items = asyncio.run(fetch_data())
                     
-                    # --- ИСПРАВЛЕНИЕ: проверяем, является ли результат списком ---
                     if isinstance(items, list):
                         if not items:
-                            st.warning("API вернул пустой список. Возможно, на сервере нет лотов или ключ не имеет прав.")
+                            st.warning("API вернул пустой список.")
                         else:
                             st.success(f"Успешно получено {len(items)} предметов!")
                             
@@ -324,13 +325,9 @@ with tab_api_test:
                             
                             st.info(f"Из {len(items)} предметов API, {matched} совпадают с названиями в вашей базе.")
                     else:
-                        # Если пришёл не список, а один объект
                         st.warning(f"API вернул не список, а объект типа: {type(items).__name__}")
                         st.write("Содержимое объекта:")
                         st.write(items)
-                        # Пытаемся вывести его атрибуты
-                        st.write("Доступные атрибуты:")
-                        st.write([m for m in dir(items) if not m.startswith('_')])
                         
                 except Exception as e:
                     st.error(f"Ошибка при запросе: {e}")
