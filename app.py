@@ -257,7 +257,7 @@ tab_input, tab_analysis, tab_cart, tab_charts, tab_restore, tab_api_test = st.ta
 ])
 
 # ==========================================
-# ВКЛАДКА 6: ТЕСТ API (ИСПРАВЛЕННЫЙ)
+# ВКЛАДКА 6: ТЕСТ API (С ФИЛЬТРАЦИЕЙ)
 # ==========================================
 with tab_api_test:
     st.header("🧪 Тест API Majestic")
@@ -278,60 +278,58 @@ with tab_api_test:
                     
                     async def fetch_data():
                         api = MajesticApi(api_key, selected_server)
-                        
-                        if hasattr(api.marketplace, 'items'):
-                            result = await api.marketplace.items()
-                        elif hasattr(api.marketplace, 'get'):
-                            result = await api.marketplace.get()
-                        else:
-                            raise AttributeError("Не удалось найти метод для получения данных.")
-                        
-                        # --- ИСПРАВЛЕНИЕ: вытаскиваем список из объекта ItemStatistics ---
+                        result = await api.marketplace.items()
                         if hasattr(result, 'items') and isinstance(result.items, list):
                             return result.items
-                        elif isinstance(result, list):
-                            return result
-                        else:
-                            return result
+                        return result
                     
                     items = asyncio.run(fetch_data())
                     
-                    if isinstance(items, list):
-                        if not items:
-                            st.warning("API вернул пустой список.")
-                        else:
-                            st.success(f"Успешно получено {len(items)} предметов!")
-                            
-                            st.subheader("Пример данных (первые 10):")
-                            display_data = []
-                            for item in items[:10]:
-                                display_data.append({
-                                    "Название": getattr(item, 'item_name', getattr(item, 'name', 'Неизвестно')),
+                    if isinstance(items, list) and items:
+                        st.success(f"Успешно получено {len(items)} предметов с маркета!")
+                        st.session_state['api_test_data'] = items
+                        
+                        # --- ФИЛЬТРАЦИЯ ПО ВАШЕЙ БАЗЕ ---
+                        our_items = st.session_state['items']
+                        matched_data = []
+                        
+                        for item in items:
+                            item_name = getattr(item, 'item_name', getattr(item, 'name', ''))
+                            if item_name in our_items:
+                                matched_data.append({
+                                    "Название": item_name,
                                     "Мин. цена": getattr(item, 'min_price', 'Нет'),
                                     "Средняя цена": getattr(item, 'average_price', 'Нет'),
                                     "Макс. цена": getattr(item, 'max_price', 'Нет')
                                 })
+                        
+                        if matched_data:
+                            st.subheader(f"Совпадающие предметы ({len(matched_data)}):")
+                            st.dataframe(pd.DataFrame(matched_data), use_container_width=True)
                             
-                            st.dataframe(pd.DataFrame(display_data), use_container_width=True)
-                            st.session_state['api_test_data'] = items
-                            
-                            st.subheader("Сверка с вашей базой:")
-                            our_items = st.session_state['items']
-                            matched = 0
-                            for item in items:
-                                item_name = getattr(item, 'item_name', getattr(item, 'name', ''))
-                                if item_name in our_items:
-                                    matched += 1
-                            
-                            st.info(f"Из {len(items)} предметов API, {matched} совпадают с названиями в вашей базе.")
+                            # --- КНОПКА ОБНОВЛЕНИЯ ЦЕН ---
+                            if st.button("🔄 Обновить цены в базе (Маркет)", type="secondary"):
+                                updated_count = 0
+                                for row in matched_data:
+                                    item_name = row["Название"]
+                                    avg_price = row["Средняя цена"]
+                                    if avg_price and avg_price > 0:
+                                        st.session_state['df'].loc[item_name, "Маркет"] = avg_price
+                                        updated_count += 1
+                                
+                                if updated_count > 0:
+                                    save_data()
+                                    st.success(f"Обновлено {updated_count} предметов в базе (Маркет)!")
+                                    st.rerun()
+                                else:
+                                    st.warning("Не удалось обновить цены (возможно, везде 0).")
+                        else:
+                            st.warning("Ни один предмет из API не совпал с вашей базой.")
                     else:
-                        st.warning(f"API вернул не список, а объект типа: {type(items).__name__}")
-                        st.write("Содержимое объекта:")
-                        st.write(items)
+                        st.warning("API вернул пустой список.")
                         
                 except Exception as e:
                     st.error(f"Ошибка при запросе: {e}")
-                    st.exception(e)
 
 # ==========================================
 # ВКЛАДКА 1: ВВОД ДАННЫХ
