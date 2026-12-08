@@ -257,7 +257,7 @@ tab_input, tab_analysis, tab_cart, tab_charts, tab_restore, tab_api_test = st.ta
 ])
 
 # ==========================================
-# ВКЛАДКА 6: ТЕСТ API (С ФИЛЬТРАЦИЕЙ)
+# ВКЛАДКА 6: ТЕСТ API (СРАВНЕНИЕ ЦЕН)
 # ==========================================
 with tab_api_test:
     st.header("🧪 Тест API Majestic")
@@ -289,30 +289,36 @@ with tab_api_test:
                         st.success(f"Успешно получено {len(items)} предметов с маркета!")
                         st.session_state['api_test_data'] = items
                         
-                        # --- ФИЛЬТРАЦИЯ ПО ВАШЕЙ БАЗЕ ---
+                        # --- СРАВНЕНИЕ С БАЗОЙ ---
                         our_items = st.session_state['items']
-                        matched_data = []
+                        comparison_data = []
                         
                         for item in items:
                             item_name = getattr(item, 'item_name', getattr(item, 'name', ''))
                             if item_name in our_items:
-                                matched_data.append({
+                                # Берем текущую цену из базы
+                                current_market_price = st.session_state['df'].loc[item_name, "Маркет"]
+                                
+                                comparison_data.append({
                                     "Название": item_name,
-                                    "Мин. цена": getattr(item, 'min_price', 'Нет'),
-                                    "Средняя цена": getattr(item, 'average_price', 'Нет'),
-                                    "Макс. цена": getattr(item, 'max_price', 'Нет')
+                                    "Цена в базе": current_market_price,
+                                    "Средняя в API": getattr(item, 'average_price', 'Нет'),
+                                    "Мин. в API": getattr(item, 'min_price', 'Нет'),
+                                    "Макс. в API": getattr(item, 'max_price', 'Нет')
                                 })
                         
-                        if matched_data:
-                            st.subheader(f"Совпадающие предметы ({len(matched_data)}):")
-                            st.dataframe(pd.DataFrame(matched_data), use_container_width=True)
+                        if comparison_data:
+                            st.subheader("Сравнение цен (База vs API):")
+                            st.dataframe(pd.DataFrame(comparison_data), use_container_width=True)
                             
-                            # --- КНОПКА ОБНОВЛЕНИЯ ЦЕН ---
-                            if st.button("🔄 Обновить цены в базе (Маркет)", type="secondary"):
+                            # --- КНОПКА ОБНОВЛЕНИЯ ЦЕН (ОСТОРОЖНО) ---
+                            st.warning("⚠️ Внимание! API возвращает среднюю цену лотов, которая может быть искажена мусорными лотами. Рекомендуется обновлять выборочно.")
+                            
+                            if st.button("🔄 Обновить ВСЕ цены в базе (из API)"):
                                 updated_count = 0
-                                for row in matched_data:
+                                for row in comparison_data:
                                     item_name = row["Название"]
-                                    avg_price = row["Средняя цена"]
+                                    avg_price = row["Средняя в API"]
                                     if avg_price and avg_price > 0:
                                         st.session_state['df'].loc[item_name, "Маркет"] = avg_price
                                         updated_count += 1
