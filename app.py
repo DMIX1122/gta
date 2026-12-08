@@ -264,11 +264,9 @@ def norm(s: str) -> str:
 
 # ФУНКЦИЯ КАРТИНКИ (ui-avatars)
 def get_item_image(item_name):
-    # Берем первые 2 буквы, переводим в верхний регистр, кодируем для URL
     clean_name = str(item_name).strip()
     initials = clean_name[:2].upper() if len(clean_name) >= 2 else clean_name.upper()
     encoded_initials = urllib.parse.quote(initials)
-    # Возвращаем ссылку на генератор аватарок
     return f"https://ui-avatars.com/api/?name={encoded_initials}&background=1E232E&color=E50000&size=128&bold=true&font-size=0.45"
 
 # --- САЙДБАР ---
@@ -417,9 +415,17 @@ with tab_analysis:
     sh_cols = [c for c in df.columns if c not in ["Маркет", "Вес 1 шт", "Спрос в день"]]
     df_n = df.copy()
     for c in df_n.columns: df_n[c] = pd.to_numeric(df_n[c], errors='coerce').fillna(0)
+    
+    # --- ИСПРАВЛЕНИЕ ОШИБКИ IDXMIN ---
     sh_df = df_n[sh_cols].replace(0, pd.NA)
     min_p = sh_df.min(axis=1)
-    best_sh = sh_df.idxmin(axis=1) if not sh_df.dropna(how='all').empty else pd.Series(index=sh_df.index, dtype='object')
+    
+    valid_rows = sh_df.dropna(how='all')
+    if not valid_rows.empty:
+        best_sh = valid_rows.idxmin(axis=1)
+    else:
+        best_sh = pd.Series(index=sh_df.index, dtype='object')
+    # ---------------------------------
     
     res = pd.DataFrame(index=df_n.index)
     res["Вес 1 шт"] = df_n["Вес 1 шт"]; res["Спрос в день"] = df_n["Спрос в день"]
