@@ -7,3 +7,4 @@ plotly
 xlsxwriter
 st-mui
 streamlit-super-slider
+mj-api
