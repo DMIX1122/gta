@@ -156,6 +156,7 @@ st.markdown("---")
 # --- Файлы ---
 DATA_FILE = "data.csv"
 SETTINGS_FILE = "settings.csv"
+HISTORY_FILE = "price_history.csv"
 
 # --- Функции и Инициализация ---
 def load_settings():
@@ -218,7 +219,6 @@ if 'delivered_today' not in st.session_state:
 def save_data():
     st.session_state['df'].to_csv(DATA_FILE)
 
-# --- НОРМАЛИЗАЦИЯ НАЗВАНИЙ ---
 def norm(s: str) -> str:
     return (str(s).lower().replace("ё", "е").replace("  ", " ").strip())
 
@@ -258,6 +258,7 @@ with st.sidebar:
         horizontal=True,
         help="Мин — консервативно; средняя часто искажена мусорными лотами."
     )
+    st.session_state['price_field_sidebar'] = price_field_sidebar
     
     if st.button("🔄 Обновить цены с маркета", type="primary"):
         if not st.session_state['majestic_api_key']:
@@ -265,16 +266,18 @@ with st.sidebar:
         else:
             with st.spinner("Запрашиваем данные с маркета..."):
                 try:
-                    async def fetch_and_update():
+                    async def fetch_and_save_history():
                         api = MajesticApi(st.session_state['majestic_api_key'], Server.MEMPHIS)
                         stats = await api.marketplace.items()
                         
                         items_list = stats.items if hasattr(stats, 'items') else []
-                        
                         if not items_list:
                             return 0, "API вернул пустой список"
                         
+                        now_str = pd.Timestamp.now().strftime("%Y-%m-%d %H:%M")
+                        history_records = []
                         updated_count = 0
+                        
                         our_norm = {norm(name): name for name in st.session_state['items']}
                         
                         for item in items_list:
@@ -284,32 +287,45 @@ with st.sidebar:
                             if key in our_norm:
                                 matched_name = our_norm[key]
                                 
-                                # Выбираем цену в зависимости от настройки
-                                if price_field_sidebar == "Минимальная":
+                                if st.session_state.get('price_field_sidebar') == "Минимальная":
                                     price = item.min_price
-                                elif price_field_sidebar == "Средняя":
+                                elif st.session_state.get('price_field_sidebar') == "Средняя":
                                     price = item.average_price
                                 else:
                                     price = item.max_price
                                 
-                                # Фильтр: цена > 1 и лотов сейчас > 0
-                                total_count = getattr(item, 'total_count', 0)
-                                if price > 1 and total_count > 0:
+                                history_records.append({
+                                    "Дата": now_str,
+                                    "Предмет": matched_name,
+                                    "Мин_цена": item.min_price,
+                                    "Средняя_цена": item.average_price,
+                                    "Макс_цена": item.max_price,
+                                    "Лотов_сейчас": item.total_count
+                                })
+                                
+                                if price > 1 and getattr(item, 'total_count', 0) > 0:
                                     st.session_state['df'].loc[matched_name, "Маркет"] = price
                                     updated_count += 1
                         
+                        if history_records:
+                            hist_df = pd.DataFrame(history_records)
+                            if os.path.exists(HISTORY_FILE):
+                                hist_df.to_csv(HISTORY_FILE, mode='a', header=False, index=False)
+                            else:
+                                hist_df.to_csv(HISTORY_FILE, index=False)
+                        
                         return updated_count, None
                     
-                    updated, error = asyncio.run(fetch_and_update())
+                    updated, error = asyncio.run(fetch_and_save_history())
                     
                     if error:
                         st.error(error)
                     elif updated > 0:
                         save_data()
-                        st.success(f"✅ Обновлено {updated} предметов в базе (Маркет)!")
+                        st.success(f"✅ Обновлено {updated} предметов. Данные добавлены в историю.")
                         st.rerun()
                     else:
-                        st.warning("Не удалось обновить цены (возможно, все предметы с мусорными ценами или нет совпадений).")
+                        st.warning("Не удалось обновить цены (возможно, нет лотов или совпадений).")
                         
                 except Exception as e:
                     st.error(f"Ошибка при запросе: {e}")
@@ -336,17 +352,17 @@ tab_input, tab_analysis, tab_cart, tab_charts, tab_restore, tab_api_test = st.ta
     "🛒 Сборка рейса",
     "🏆 Графики",
     "⚙️ База данных",
-    "🧪 Тест API"
+    "🧪 Тест API и История"
 ])
 
 # ==========================================
-# ВКЛАДКА 6: ТЕСТ API (ИСПРАВЛЕННАЯ)
+# ВКЛАДКА 6: ТЕСТ API и ИСТОРИЯ
 # ==========================================
 with tab_api_test:
     st.header("🧪 Тест API Majestic")
     st.caption(
         "API возвращает СТАТИСТИКУ СДЕЛОК за период (мин/средняя/макс цена продаж), "
-        "а НЕ текущую цену лотов на витрине. Используйте как ориентир."
+        "а НЕ текущую цену лотов на витрине."
     )
 
     api_key = st.text_input("API-ключ", type="password", help="Ключ выдается на id.majestic-rp.ru/api")
@@ -358,16 +374,9 @@ with tab_api_test:
         help="Должен совпадать с сервером, на котором вы играете."
     )
 
-    price_field = st.radio(
-        "Какую цену из API считать ценой Маркета:",
-        ["Минимальная за период", "Средняя за период", "Максимальная за период"],
-        horizontal=True,
-        help="Мин — консервативно; средняя часто искажена мусорными лотами."
-    )
-
     show_raw = st.checkbox("👀 Показать сырой список из API (для сверки названий)")
 
-    if st.button("🚀 Запросить данные с маркета", type="primary"):
+    if st.button("🚀 Запросить данные с маркета (только просмотр)", type="primary"):
         if not api_key:
             st.error("Введите API-ключ!")
         else:
@@ -429,42 +438,47 @@ with tab_api_test:
                         if comparison_data:
                             st.subheader("Сравнение цен (База vs статистика API):")
                             st.dataframe(pd.DataFrame(comparison_data), use_container_width=True)
-
-                            st.warning(
-                                "⚠️ Это статистика РЕАЛЬНЫХ продаж за период, а не цена витрины. "
-                                "Средняя может быть искажена мусорными лотами и сделками давних дней. "
-                                "Обновляйте выборочно."
-                            )
-
-                            if st.button("🔄 Обновить цены в базе (из API)"):
-                                field_map = {
-                                    "Минимальная за период": "Мин (сделки)",
-                                    "Средняя за период": "Средняя (сделки)",
-                                    "Максимальная за период": "Макс (сделки)",
-                                }
-                                col = field_map[price_field]
-                                updated_count = 0
-                                for row in comparison_data:
-                                    price = row[col]
-                                    total_count = row["Лотов сейчас"]
-                                    if isinstance(price, (int, float)) and price > 1 and total_count > 0:
-                                        st.session_state["df"].loc[row["Название"], "Маркет"] = price
-                                        updated_count += 1
-                                if updated_count:
-                                    save_data()
-                                    st.success(f"Обновлено {updated_count} предметов (колонка «{price_field}»).")
-                                    st.rerun()
-                                else:
-                                    st.warning("Нечего обновлять (все цены 0 или нет лотов).")
                         else:
-                            st.warning(
-                                "Ни один предмет из API не совпал с базой. "
-                                "Включите «Показать сырой список» и сверьте названия товаров."
-                            )
+                            st.warning("Ни один предмет не совпал с базой.")
                     else:
                         st.warning("API вернул пустой список.")
                 except Exception as e:
                     st.error(f"Ошибка при запросе: {e}")
+
+    st.divider()
+    st.header("📈 История ваших замеров")
+    
+    if os.path.exists(HISTORY_FILE):
+        hist_df = pd.read_csv(HISTORY_FILE)
+        hist_df['Дата'] = pd.to_datetime(hist_df['Дата'])
+        
+        # Выбор предмета для графика
+        item_to_check = st.selectbox("Выберите предмет для просмотра динамики:", hist_df['Предмет'].unique())
+        
+        item_hist = hist_df[hist_df['Предмет'] == item_to_check].sort_values('Дата')
+        
+        fig = px.line(
+            item_hist, 
+            x='Дата', 
+            y=['Мин_цена', 'Средняя_цена', 'Макс_цена'],
+            title=f"Динамика цен на {item_to_check}",
+            labels={'value': 'Цена ($)', 'variable': 'Тип цены'},
+            markers=True
+        )
+        fig.update_layout(
+            plot_bgcolor="#050505",
+            paper_bgcolor="#050505",
+            font=dict(color="white"),
+            xaxis=dict(gridcolor="#333"),
+            yaxis=dict(gridcolor="#333"),
+        )
+        st.plotly_chart(fig, use_container_width=True)
+        
+        st.subheader("Сырые данные истории для этого предмета")
+        st.dataframe(item_hist, use_container_width=True)
+        
+    else:
+        st.info("История пока пуста. Нажмите «Обновить цены с маркета» в сайдбаре, чтобы начать собирать данные.")
 
 # ==========================================
 # ВКЛАДКА 1: ВВОД ДАННЫХ
